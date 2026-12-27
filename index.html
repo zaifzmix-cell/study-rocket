@@ -55,6 +55,9 @@ h1{margin:0;font-size:25px;letter-spacing:1px}
 .opt:disabled{opacity:1;color:#eaf2ff}
 .edbtn{margin-top:10px;width:100%;padding:12px;border-radius:12px;border:1.5px solid rgba(255,176,61,.7);background:rgba(255,138,61,.18);color:#ffd9a8;font-size:15px;font-weight:800;cursor:pointer;touch-action:manipulation}
 .edbox{display:none;margin-top:10px;padding:12px;border-radius:12px;background:rgba(10,25,60,.55);line-height:1.8;font-size:14.5px;text-align:left;white-space:pre-wrap}
+.wbbadge{margin:10px 0 2px;padding:10px 12px;border-radius:12px;background:rgba(255,176,61,.16);border:1.5px solid rgba(255,176,61,.65);color:#ffd9a8;font-size:14.5px;font-weight:700;line-height:1.6}
+.wbrow{display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px;border-radius:12px;background:rgba(255,107,107,.12);border:1.5px dashed rgba(255,107,107,.6);cursor:pointer;font-size:15px;font-weight:700;touch-action:manipulation}
+.wbrow input{width:24px;height:24px;flex:none;accent-color:#ff6b6b}
 .fb{margin-top:14px;padding:14px;border-radius:14px;line-height:1.75;font-size:15px;display:none}
 .fb.ok{background:rgba(46,158,107,.28);border:1px solid rgba(63,206,139,.5)}
 .fb.no{background:rgba(200,50,50,.25);border:1px solid rgba(255,107,107,.5)}
@@ -109,6 +112,7 @@ textarea.draft{width:100%;min-height:110px;padding:14px;border-radius:14px;borde
 <div class="glabel">模式</div>
 <div class="mtabs"><button id="mChoice" onclick="setMode('choice')">🎯 选择题专练</button><button id="mNormal" class="on" onclick="setMode('normal')">⚡ 练习模式</button><button id="mExam" onclick="setMode('exam')">📝 考试模式</button></div>
 <div class="mtabs"><button id="langSimp" class="on" onclick="setLang('simp')">简体</button><button id="langTrad" onclick="setLang('trad')">繁體</button></div>
+<div class="mtabs"><button id="wbBtn" onclick="showWrongBook()">📕 错题本（0）</button><button onclick="showWeak()">📊 我的弱项</button></div>
 <div class="glabel" id="modeHint">练习模式：每题答完立即看答案解析</div>
 <button class="btn" id="submitBtn" style="display:none" onclick="submitPaper()">🧾 立即交卷</button>
 <section class="papers"><h2>📄 往年真题专区（广东春考/依学考）</h2>
@@ -3886,6 +3890,98 @@ function dedupeList(arr){
  for(const q of arr){const k=stemKey(q.orig||q);if(seen.has(k))continue;seen.add(k);out.push(q);}
  return out;
 }
+/* ===== 错题本：勾选收藏错题，下次遇到提醒（存本机浏览器，各设备独立） ===== */
+let WB={};try{WB=JSON.parse(localStorage.getItem("study-wrongbook")||"{}")||{}}catch(e){WB={}}
+let wbKeysCache=[];
+function wbKey(q){return stemKey(q.orig||q);}
+function wbBtnUpdate(){const b=document.getElementById("wbBtn");if(b)b.textContent="📕 错题本（"+Object.keys(WB).length+"）";}
+function wbSave(){try{localStorage.setItem("study-wrongbook",JSON.stringify(WB))}catch(e){} wbBtnUpdate();}
+function wbBadge(q){const w=WB[wbKey(q)];return w?`<div class="wbbadge">⚠️ 这道题之前错过（已错 ${w.n} 次），在你的错题本里，这次小心</div>`:"";}
+function wbCheckHtml(q,at){const on=!!WB[wbKey(q)];
+ return `<label class="wbrow"><input type="checkbox" ${on?"checked":""} onchange="wbToggle(this,${at===undefined?"-1":at})"><span>${on?"已在错题本里，取消勾选就移出":"☑️ 勾选加入错题本，下次遇到会提醒我"}</span></label>`;}
+function wbToggle(el,at){const q=at>=0?list[at]:list[idx];const k=wbKey(q);
+ if(el.checked){if(!WB[k])WB[k]={n:1,t:Date.now(),s:q.s,tag:q.tag,q:(q.orig||q).q};}
+ else delete WB[k];
+ wbSave();
+ el.nextElementSibling.textContent=el.checked?"已加入错题本，下次遇到会提醒你":"☑️ 勾选加入错题本，下次遇到会提醒我";}
+function wbNoteWrong(q){const w=WB[wbKey(q)];if(w){w.n++;w.t=Date.now();wbSave();}}
+function wbMatched(){const byKey={};Q.forEach(q=>{const k=stemKey(q);if(!byKey[k])byKey[k]=q;});
+ return Object.keys(WB).map(k=>byKey[k]).filter(Boolean);}
+function showWrongBook(){
+ const keys=Object.keys(WB).sort((a,b)=>(WB[b].t||0)-(WB[a].t||0));wbKeysCache=keys;
+ const matched=wbMatched();
+ let rowsHtml=keys.length?keys.map((k,i)=>{const w=WB[k];
+  return `<div class="step" style="text-align:left">📕 ${esc(w.s||"")} · ${esc(w.tag||"")} · 已错 ${w.n} 次<br>${escBr(String(w.q||"").slice(0,120))}<br><button class="btn ghost" onclick="wbRemoveAt(${i})">移出错题本</button></div>`;}).join("")
+  :'<div class="weak">错题本还是空的。做错题时勾选「加入错题本」，就会收进这里，下次再遇到那道题会提前提醒你。</div>';
+ EL.app.innerHTML=`<div class="card done">
+  <div style="color:#a9c4f5">📕 我的错题本（存在这台设备的浏览器里）</div>
+  <div class="big">${keys.length} 道</div>
+  ${rowsHtml}
+  ${matched.length?`<button class="btn" onclick="drillWrongBook()">🔥 刷错题本（${matched.length} 道）</button>`:""}
+  ${keys.length?'<button class="btn ghost" onclick="wbClear()">清空错题本</button>':""}
+  <button class="btn ghost" onclick="start(cat)">返回刷题</button>
+ </div>`;
+ hud();
+}
+function wbRemoveAt(i){delete WB[wbKeysCache[i]];wbSave();showWrongBook();}
+function wbClear(){if(confirm("确定清空错题本？清空后下次遇到这些题不再提醒。")){WB={};wbSave();showWrongBook();}}
+function drillWrongBook(){const m=wbMatched();if(m.length)start(cat,shuffleArr(m.slice()),"wrongbook");}
+/* ===== 弱项统计：每题对错按知识点/科目累计存本机，给出建议 ===== */
+let STAT={tags:{},subs:{},total:0,right:0};
+try{const _st=JSON.parse(localStorage.getItem("study-stats")||"null");if(_st&&_st.tags)STAT=_st;}catch(e){}
+let weakTagsCache=[];
+function statNote(q,ok){
+ STAT.total++;if(ok)STAT.right++;
+ const t=q.tag||"其他";if(!STAT.tags[t])STAT.tags[t]={ok:0,no:0,s:q.s};
+ ok?STAT.tags[t].ok++:STAT.tags[t].no++;
+ if(!STAT.subs[q.s])STAT.subs[q.s]={ok:0,no:0};
+ ok?STAT.subs[q.s].ok++:STAT.subs[q.s].no++;
+ try{localStorage.setItem("study-stats",JSON.stringify(STAT))}catch(e){}
+}
+function weakSorted(){
+ return Object.entries(STAT.tags).map(([k,v])=>({k:k,s:v.s,ok:v.ok,no:v.no,total:v.ok+v.no}))
+  .filter(x=>x.no>0).sort((a,b)=>(b.no*b.no/b.total)-(a.no*a.no/a.total));
+}
+function showWeak(){
+ const weak=weakSorted();weakTagsCache=weak;
+ const acc=STAT.total?Math.round(STAT.right/STAT.total*100):0;
+ const subs=Object.entries(STAT.subs).map(([k,v])=>({k:k,ok:v.ok,no:v.no,total:v.ok+v.no}))
+  .sort((a,b)=>(a.ok/a.total)-(b.ok/b.total));
+ let sug=[];
+ if(STAT.total<20)sug.push("现在只刷了 "+STAT.total+" 道，数据还少，先刷满 20 道以上，弱项判断才准。");
+ if(weak.length){const w=weak[0];
+  sug.push("最弱知识点是「"+w.k+"」（"+w.s+"），错了 "+w.no+" / "+w.total+" 道。先点下面「专练最弱知识点」集中刷这一类，刷到连对 5 道再换下一个。");}
+ if(subs.length&&subs[0].total>=5&&subs[0].ok/subs[0].total<0.7)
+  sug.push("科目里「"+subs[0].k+"」最拖后腿（对 "+subs[0].ok+" / "+subs[0].total+"），这几天给它多排时间，其他科目保持手感就行。");
+ const wbN=Object.keys(WB).length;
+ if(wbN)sug.push("错题本里有 "+wbN+" 道，先刷一遍错题本，把错过的题真正吃透，比刷新题涨分快。");
+ if(STAT.total>=20&&acc>=85)sug.push("总正确率 "+acc+"%，已经很稳，可以升一档难度或切考试模式整卷练。");
+ else if(STAT.total>=20&&acc<60)sug.push("总正确率 "+acc+"%，先降一档难度打基础，把简单题做对率拉上去再往上冲，别硬扛难题。");
+ if(!sug.length)sug.push("暂时没有明显弱项，保持节奏继续刷，错题记得勾进错题本。");
+ EL.app.innerHTML=`<div class="card done">
+  <div style="color:#a9c4f5">📊 我的弱项总结（按你在这台设备刷过的题统计）</div>
+  <div class="big">${STAT.right} / ${STAT.total}</div>
+  <div class="cheerline">总正确率 ${acc}% · 错题本 ${wbN} 道</div>
+  <h3 class="sec">🎯 弱项知识点（最弱在前）</h3>
+  ${weak.length?weak.slice(0,8).map((w,i)=>`<div class="step" style="text-align:left">${i+1}. 「${esc(w.k)}」（${esc(w.s||"")}）错 ${w.no} / ${w.total} 道 <button class="btn ghost" onclick="drillTag(${i})">专练这个</button></div>`).join(""):'<div class="weak">还没有错题记录，刷几道再来看。</div>'}
+  <h3 class="sec">📚 各科目对错</h3>
+  ${subs.length?rows(subs):'<div class="weak">暂无数据</div>'}
+  <h3 class="sec">💡 建议</h3>
+  <div class="weak">${sug.map(x=>"· "+esc(x)).join("<br>")}</div>
+  ${weak.length?'<button class="btn" onclick="drillTag(0)">🔥 专练最弱知识点</button>':""}
+  ${wbN?'<button class="btn ghost" onclick="drillWrongBook()">📕 刷错题本</button>':""}
+  <button class="btn ghost" onclick="start(cat)">返回刷题</button>
+  ${STAT.total?'<button class="btn ghost" onclick="statReset()">清空统计重来</button>':""}
+ </div>`;
+ hud();
+}
+function drillTag(i){const w=weakTagsCache[i];if(!w)return;
+ const pool=shuffleArr(Q.filter(q=>inRegion(q)&&q.tag===w.k)).slice(0,15);
+ if(pool.length)start(cat,pool,"weak");}
+function statReset(){if(confirm("确定清空弱项统计？错题本不受影响。")){
+ STAT={tags:{},subs:{},total:0,right:0};
+ try{localStorage.removeItem("study-stats")}catch(e){}
+ showWeak();}}
 function examPaper(c){
  const pool=Q.filter(q=>inRegion(q)&&q.s===c);
  const pickN=(arr,n)=>shuffleArr(arr.slice()).slice(0,n);
@@ -3984,15 +4080,15 @@ function toggleEd(id,btn){
 }
 function finishQ(ok,fbHtml){
  answered=true;const q=list[idx];
- results.push({q:q,ok:ok});
+ results.push({q:q,ok:ok});statNote(q,ok);
  let cheer="";
  if(ok){right++;combo++;maxCombo=Math.max(maxCombo,combo);cheer=COMBO_CHEER[combo]||CHEER[Math.floor(Math.random()*CHEER.length)];
   if(EL.combo.animate)EL.combo.animate([{transform:"scale(1)"},{transform:"scale(1.28)",offset:.4},{transform:"scale(1)"}],{duration:350,easing:"ease"});
   EL.rocket.classList.add("boost");setTimeout(()=>EL.rocket.classList.remove("boost"),520);
- }else{wrong.push(q);combo=0;cheer="没事，这题记下了，总结里帮你揪出来";}
+ }else{wrong.push(q);combo=0;cheer="没事，这题记下了，总结里帮你揪出来";wbNoteWrong(q);}
  const fb=document.getElementById("fb");
  fb.className="fb "+(ok?"ok":"no");fb.style.display="block";
- fb.innerHTML=`<span class="cheer">${ok?"✅ "+cheer+"！":"❌ "+cheer}</span><br>`+fbHtml+edHtml(q,"edCur");
+ fb.innerHTML=`<span class="cheer">${ok?"✅ "+cheer+"！":"❌ "+cheer}</span><br>`+fbHtml+(ok?"":wbCheckHtml(q))+edHtml(q,"edCur");
  document.getElementById("next").style.display="block";
  hud();
 }
@@ -4048,7 +4144,7 @@ function render(){
   body=`<div class="opts">${q.o.map((o,i)=>`<button class="opt${ansMode==="submit"&&userAns[idx]===i?" right":""}" onclick="pick(${i})"><span class="L">${"ABCD"[i]}</span>${esc(o)}</button>`).join("")}</div>`;
  }
  app.innerHTML=`<div class="card">${q._sec&&uiMode==="exam"?`<div class="sect">📝 ${q._sec}</div>`:""}<span class="tag">${esc(q.s)} · ${esc(q.tag)}</span><span class="tag">${tyName}</span><span class="tag">${q.g.join("/")}</span><span class="tag ${q.d==="简单"?"d1":q.d==="中等"?"d2":"d3"}">${q.d}</span>
-  <div class="q">${escBr(q.q)}</div>
+  ${wbBadge(q)}<div class="q">${escBr(q.q)}</div>
   ${figSVG(q)}
   ${body}
   <div class="fb" id="fb"></div>
@@ -4069,20 +4165,20 @@ function pick(i){
   if(j===q.a)b.classList.add("right");
   if(j===i&&!ok)b.classList.add("wrong");
  });
- results.push({q:q,ok:ok});
+ results.push({q:q,ok:ok});statNote(q,ok);
  let cheer="";
  if(ok){right++;combo++;maxCombo=Math.max(maxCombo,combo);
   cheer=COMBO_CHEER[combo]||CHEER[Math.floor(Math.random()*CHEER.length)];
   if(EL.combo.animate)EL.combo.animate([{transform:"scale(1)"},{transform:"scale(1.28)",offset:.4},{transform:"scale(1)"}],{duration:350,easing:"ease"});
   EL.rocket.classList.add("boost");setTimeout(()=>EL.rocket.classList.remove("boost"),520);
- }else{wrong.push(q);combo=0;cheer="没事，这题记下了，总结里帮你揪出来";}
+ }else{wrong.push(q);combo=0;cheer="没事，这题记下了，总结里帮你揪出来";wbNoteWrong(q);}
  let tr="";
  if(q.s==="英语"&&q.tr){
   tr=`<br><br>📖 ${esc(q.tr)}<br>`+q.tro.map((t,j)=>`${"ABCD"[j]}. ${esc(t)}`).join("<br>");
  }
  const fb=document.getElementById("fb");
  fb.className="fb "+(ok?"ok":"no");fb.style.display="block";
- fb.innerHTML=`<span class="cheer">${ok?"✅ "+cheer+"！":"❌ 答错了，正确答案是 "+"ABCD"[q.a]+"。"}</span><br>`+(ok?"":cheer+"<br>")+esc(q.e)+tr+edHtml(q,"edCur");
+ fb.innerHTML=`<span class="cheer">${ok?"✅ "+cheer+"！":"❌ 答错了，正确答案是 "+"ABCD"[q.a]+"。"}</span><br>`+(ok?"":cheer+"<br>")+esc(q.e)+tr+(ok?"":wbCheckHtml(q))+edHtml(q,"edCur");
  document.getElementById("next").style.display="block";
  hud();
 }
@@ -4113,7 +4209,8 @@ function submitPaper(){
   const ok=ty==="big"?false:gradeOne(q,userAns[i]);
   q._pendingBig=ty==="big";
   results.push({q:q,ok:ok});
-  if(ok)right++;else wrong.push(q);
+  if(ok)right++;else{wrong.push(q);if(ty!=="big")wbNoteWrong(q);}
+  if(ty!=="big")statNote(q,ok);
  });
  document.getElementById("submitBtn").style.display="none";
  idx=list.length;summary();
@@ -4128,13 +4225,13 @@ function reviewHtml(){
   else if(ty==="fill"){your=v||"未答";corr=(q.ans||[])[0];}
   else{your=v||"未作答";corr="见分步解析，自评得分";}
   out+=`<div class="step" style="text-align:left">${ok?"✅":"❌"} 第${i+1}题 ${esc(q.s)}·${esc(q.tag)}<br>${escBr(q.q)}<br>你的答案：${esc(your)}<br>正确答案：${esc(corr)}<br>${esc(q.e)}${q.steps?"<br>"+q.steps.map((s,j)=>"第"+(j+1)+"步："+esc(s)).join("<br>"):""}${q.tr?"<br>📖 "+esc(q.tr):""}${edHtml(q,"ed"+i)}
-  ${q._pendingBig?`<div class="selfrow"><button style="background:#2e9e6b;color:#fff" onclick="bigSelf(${i},2)">大题全对</button><button style="background:#ffb03d;color:#2b1600" onclick="bigSelf(${i},1)">部分对</button><button style="background:#c83232;color:#fff" onclick="bigSelf(${i},0)">不会</button></div>`:""}</div>`;
+  ${ok?"":wbCheckHtml(q,i)}${q._pendingBig?`<div class="selfrow"><button style="background:#2e9e6b;color:#fff" onclick="bigSelf(${i},2)">大题全对</button><button style="background:#ffb03d;color:#2b1600" onclick="bigSelf(${i},1)">部分对</button><button style="background:#c83232;color:#fff" onclick="bigSelf(${i},0)">不会</button></div>`:""}</div>`;
  });
  return out;
 }
 function bigSelf(i,level){
  const q=list[i];if(!q._pendingBig)return;
- q._pendingBig=false;
+ q._pendingBig=false;statNote(q,level===2);
  if(level===2){results[i].ok=true;right++;wrong=wrong.filter(w=>w!==q);}
  summary();
 }
@@ -4161,7 +4258,7 @@ function summary(){
   weakHtml=`<h3 class="sec">🎯 错误点分析</h3><div class="weak">这轮没有错题，知识点全过关。可以升一档难度，或者换个科目继续。</div>`;
  }
  app.innerHTML=`<div class="card done">
-  <div style="color:#a9c4f5">🏁 本轮总结${mode==="similar"?"（易错题专练）":mode==="retry"?"（错题重练）":""}</div>
+  <div style="color:#a9c4f5">🏁 本轮总结${mode==="similar"?"（易错题专练）":mode==="retry"?"（错题重练）":mode==="wrongbook"?"（错题本专练）":mode==="weak"?"（弱项专练）":""}</div>
   <div class="big">${right} / ${total}</div>
   <div class="cheerline">${cheerLine}</div>
   <div class="sumgrid">
@@ -4175,6 +4272,8 @@ function summary(){
   ${reviewHtml()}
   ${wrong.length?`<button class="btn" onclick="similar()">🔥 刷类似易错题</button>
   <button class="btn ghost" onclick="start(cat,wrong,'retry')">只重练这 ${wrong.length} 道错题</button>`:""}
+  <button class="btn ghost" onclick="showWeak()">📊 我的弱项与建议</button>
+  <button class="btn ghost" onclick="showWrongBook()">📕 看错题本</button>
   <button class="btn ghost" onclick="start(cat)">再来一轮</button>
  </div>`;
  hud();
@@ -4219,7 +4318,8 @@ function applyLang(){
 let langObs=null,langTimer=0;
 function watchLang(){
  if(langObs)langObs.disconnect();
- langObs=new MutationObserver(()=>{if(langSel!=="trad")return;clearTimeout(langTimer);langTimer=setTimeout(()=>{langObs.disconnect();applyLang();watchLang();},30);});
+ langObs=new MutationObserver(()=>{if(langSel!=="trad")return;clearTimeout(langTimer);langTimer=setTimeout(()=>{langObs.disconnect();
+applyLang();watchLang();},30);});
  langObs.observe(document.body,{childList:true,subtree:true,characterData:true});
 }
 function setLang(l){langSel=l;try{localStorage.setItem("study-lang",l)}catch(e){} if(langObs)langObs.disconnect();applyLang();watchLang();}
@@ -4232,6 +4332,7 @@ try{const mm=localStorage.getItem("study-mode");if(mm==="choice"||mm==="exam"){u
  document.getElementById("mExam").classList.toggle("on",mm==="exam");
  document.getElementById("modeHint").textContent=mm==="choice"?"选择题专练：只有选择题，连对点火加速，答完立即看解析":"考试模式：按春考卷面整卷做完，交卷后统一给答案评分";
 }}catch(e){}
+wbBtnUpdate();
 start((regionSel==="台中"?["全部","国文","英文","数学","自然","社会"]:["全部","英语","语文","数学","历史","地理","政治","生物"]).includes(saved)?saved:"全部");
 applyLang();watchLang();
 </script></body></html>
