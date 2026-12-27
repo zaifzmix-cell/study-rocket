@@ -122,7 +122,7 @@ textarea.draft{width:100%;min-height:110px;padding:14px;border-radius:14px;borde
 <div class="mtabs"><label class="wbrow" style="margin-top:0;flex:1"><input type="checkbox" id="vibChk" onchange="setVibrate(this.checked)"><span>📳 震动反馈（答对轻震、答错震两下）</span></label><label id="vibSwitchWrap" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden" aria-hidden="true"><input type="checkbox" switch id="vibSwitch" tabindex="-1"></label></div>
 <div class="glabel" id="modeHint">练习模式：每题答完立即看答案解析</div>
 <button class="btn" id="submitBtn" style="display:none" onclick="submitPaper()">🧾 立即交卷</button>
-<section class="papers"><h2>📄 往年真题专区（广东春考/依学考）</h2>
+<section class="papers" id="papersSec"><div id="realMainland"><h2>📄 往年真题专区（广东春考/依学考）</h2>
 <div class="note">选年份和科目，点开始直接在站内答真题；只收录能核对题干、选项、答案的真题，核实不到的不编。</div>
 <div class="glabel">年份</div><div class="mtabs" id="realYears"></div>
 <div class="glabel">科目</div><div class="mtabs" id="realSubjs"></div>
@@ -133,7 +133,7 @@ textarea.draft{width:100%;min-height:110px;padding:14px;border-radius:14px;borde
 <a href="https://33902633.s21i.faiusr.com/61/ABUIABA9GAAgq8WfygYol6aSHA.pdf" target="_blank" rel="noopener" style="display:inline;border:0;padding:0">2025数学</a> ·
 <a href="https://www.feifustudio.com/xuexiziliao/gaozhong/gaokaozhenti/63584.html" target="_blank" rel="noopener" style="display:inline;border:0;padding:0">2024英语回忆版</a> ·
 <a href="https://cdn.zizzs.com/1732153887985%E5%B9%BF%E4%B8%9C%E7%9C%812024%E5%B9%B4%E5%90%88%E6%A0%BC%E8%80%83%E8%AF%AD%E6%96%87%E7%AD%94%E6%A1%88.pdf" target="_blank" rel="noopener" style="display:inline;border:0;padding:0">2024语文答案</a></div>
-</section>
+</div><div id="realTaichung" style="display:none"><h2>📄 台中真题专区（國中會考）</h2><div class="note" style="font-size:17px;padding:14px 0">🚧 未完待续，敬请期待</div></div></section>
 <div class="hud">
 <svg class="rocket" id="rocket" viewBox="0 0 52 64" aria-hidden="true">
 <path class="flame" d="M26 64 C20 54 22 48 26 44 C30 48 32 54 26 64Z" fill="#ffb03d"/>
@@ -5872,6 +5872,9 @@ function subjMatch(q,c){if(c==="全部")return true;
 const gtabs=document.getElementById("gtabs");
 const tabs=document.getElementById("tabs");
 function buildTabs(){
+ const _rm=document.getElementById("realMainland"),_rt=document.getElementById("realTaichung");
+ if(_rm)_rm.style.display=regionSel==="台中"?"none":"";
+ if(_rt)_rt.style.display=regionSel==="台中"?"":"none";
  const gradeList=regionSel==="台中"?["全部","初一","初二","初三"]:["全部","初一","初二","初三","高一","高二","高三","春考"];
  gtabs.innerHTML="";
  gradeList.forEach(gr=>{const b=document.createElement("button");b.textContent=(gr==="全部"?"全部年级":gradeLabel(gr))+` ${Q.filter(q=>inRegion(q)&&(gr==="全部"||q.g.includes(gr))).length}道`;
