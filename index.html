@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一起刷题 · 火箭冲刺</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#eaf2ff;min-height:100vh;
+background:radial-gradient(ellipse at 50% -10%,#274b8f 0,#12275c 45%,#060d2b 100%);overflow-x:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.stars{position:fixed;inset:0;pointer-events:none;z-index:0;contain:strict}
+.stars i{position:absolute;background:#fff;border-radius:50%;opacity:.55}
+.stars i.tw{animation:tw 3.2s ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
+header{position:relative;z-index:1;padding:18px 16px 4px;text-align:center}
+h1{margin:0;font-size:25px;letter-spacing:1px}
+.sub{color:#a9c4f5;font-size:13px;margin-top:6px}
+.wrap{position:relative;z-index:1;max-width:640px;margin:0 auto;padding:0 14px 44px}
+.tabs,.gtabs,.dtabs{display:flex;gap:8px;overflow-x:auto;padding:8px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar,.gtabs::-webkit-scrollbar,.dtabs::-webkit-scrollbar{display:none}
+.tabs button,.gtabs button,.dtabs button{flex:0 0 auto;border:1.5px solid rgba(140,180,255,.45);background:rgba(20,40,95,.65);color:#dbe9ff;border-radius:999px;padding:9px 16px;font-size:15px;font-weight:600;cursor:pointer}
+.tabs button.on{background:linear-gradient(90deg,#ff8a3d,#ffb03d);border-color:#ffb03d;color:#2b1600}
+.gtabs button.on{background:#7c5cd6;border-color:#a68ae8;color:#fff}
+.dtabs button.on{background:#2e9e6b;border-color:#3fce8b;color:#fff}
+.glabel{text-align:center;color:#8fb0e8;font-size:12px}
+.papers{background:rgba(16,34,82,.72);border:1px solid rgba(140,180,255,.3);border-radius:16px;padding:14px 16px;margin:10px 0}
+.papers h2{font-size:16px;margin:2px 0 8px}
+.papers .note{color:#a9c4f5;font-size:12.5px;line-height:1.6;margin-bottom:8px}
+.papers a{display:block;color:#cfe2ff;text-decoration:none;padding:9px 0;border-top:1px dashed rgba(140,180,255,.25);font-size:14.5px;line-height:1.5}
+.papers a span{display:block;color:#8fb0e8;font-size:12px}
+.hud{display:flex;align-items:center;gap:10px;margin:12px 0 4px}
+.rocket{flex:0 0 auto;width:52px;height:64px;transition:transform .5s cubic-bezier(.2,1.6,.4,1)}
+.rocket.boost{transform:translateY(-14px) rotate(-4deg)}
+.rocket .flame{transform-origin:26px 52px;animation:fl .55s ease-in-out infinite alternate}
+@keyframes fl{from{transform:scaleY(.75)}to{transform:scaleY(1.25)}}
+.hudmid{flex:1}
+.meta{display:flex;justify-content:space-between;font-size:13px;color:#a9c4f5;margin-bottom:5px}
+.meta b{color:#ffd166;font-size:15px}
+.bar{height:12px;background:rgba(255,255,255,.14);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#3fce8b,#ffd166);transform:scaleX(0);transform-origin:left;transition:transform .35s ease}
+.combo{flex:0 0 auto;text-align:center;min-width:64px}
+.combo .n{font-size:22px;font-weight:800;color:#ffd166}
+.combo .w{font-size:12px;color:#ffb03d;font-weight:700}
+.combo.pop{animation:pop .35s ease}
+@keyframes pop{40%{transform:scale(1.28)}}
+.card{background:rgba(18,38,92,.92);border:1px solid rgba(140,180,255,.35);border-radius:18px;padding:18px;margin-top:10px;contain:layout paint}
+.tag{display:inline-block;background:rgba(255,176,61,.18);color:#ffcf87;border-radius:6px;padding:2px 8px;font-size:12px;margin:0 4px 4px 0}
+.tag.d1{background:rgba(63,206,139,.18);color:#7fe6b4}.tag.d2{background:rgba(255,209,102,.18);color:#ffd166}.tag.d3{background:rgba(255,107,107,.18);color:#ff9c9c}
+.q{font-size:18.5px;line-height:1.65;margin:12px 0 16px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opt{min-height:74px;padding:14px 12px;border:2px solid rgba(140,180,255,.4);border-radius:16px;background:rgba(28,54,120,.75);color:#eaf2ff;font-size:16px;line-height:1.45;cursor:pointer;text-align:left;transition:transform .12s}
+.opt:active{transform:scale(.97)}
+.opt .L{display:inline-flex;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.16);align-items:center;justify-content:center;font-weight:800;margin-right:7px;font-size:14px}
+.opt.right{border-color:#3fce8b;background:rgba(46,158,107,.45)}
+.opt.wrong{border-color:#ff6b6b;background:rgba(200,50,50,.45);animation:shake .45s ease}
+@keyframes shake{15%{transform:translateX(-7px)}35%{transform:translateX(6px)}55%{transform:translateX(-5px)}75%{transform:translateX(4px)}}
+.opt:disabled{opacity:1;color:#eaf2ff}
+.fb{margin-top:14px;padding:14px;border-radius:14px;line-height:1.75;font-size:15px;display:none}
+.fb.ok{background:rgba(46,158,107,.28);border:1px solid rgba(63,206,139,.5)}
+.fb.no{background:rgba(200,50,50,.25);border:1px solid rgba(255,107,107,.5)}
+.fb .cheer{font-weight:800;color:#ffd166}
+.next{width:100%;margin-top:16px;padding:16px;border:0;border-radius:14px;background:linear-gradient(90deg,#ff8a3d,#ffb03d);color:#2b1600;font-size:17px;font-weight:800;display:none;cursor:pointer}
+.done{text-align:center}
+.done .big{font-size:44px;font-weight:900;color:#ffd166}
+.done .cheerline{font-size:16px;line-height:1.7;margin:10px 0}
+.sumgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:14px 0}
+.sumgrid div{background:rgba(28,54,120,.75);border-radius:14px;padding:12px 4px}
+.sumgrid b{display:block;font-size:21px;color:#fff}
+.sumgrid span{font-size:12px;color:#a9c4f5}
+h3.sec{text-align:left;font-size:15.5px;margin:18px 0 8px;color:#cfe2ff}
+.row{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:14px;text-align:left}
+.row .nm{flex:0 0 108px;color:#dbe9ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tr{flex:1;height:10px;background:rgba(255,255,255,.13);border-radius:99px;overflow:hidden}
+.row .tr i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3fce8b,#ffd166)}
+.row .tr i.bad{background:linear-gradient(90deg,#ff6b6b,#ffb03d)}
+.row .tr i.mid{background:linear-gradient(90deg,#ffb03d,#ffd166)}
+.row .ct{flex:0 0 64px;text-align:right;color:#a9c4f5;font-size:12.5px}
+.weak{background:rgba(255,107,107,.16);border:1px solid rgba(255,107,107,.45);border-radius:14px;padding:12px 14px;text-align:left;line-height:1.75;font-size:14.5px}
+.btn{width:100%;margin-top:12px;padding:15px;border:0;border-radius:14px;background:linear-gradient(90deg,#ff8a3d,#ffb03d);color:#2b1600;font-size:16.5px;font-weight:800;cursor:pointer}
+.btn.ghost{background:rgba(28,54,120,.8);color:#dbe9ff;border:1.5px solid rgba(140,180,255,.45)}
+footer{position:relative;z-index:1;text-align:center;color:#7d9bd6;font-size:12.5px;padding:0 0 26px}
+@media(max-width:420px){.opt{font-size:15px;min-height:68px}.q{font-size:17.5px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="stars" id="stars"></div>
+<header><h1>🚀 一起刷题</h1><div class="sub">选年级、科目、难度，各刷各的 · 连对点火加速</div></header>
+<div class="wrap">
+<div class="glabel">年级</div><div class="gtabs" id="gtabs"></div>
+<div class="glabel">科目</div><div class="tabs" id="tabs"></div>
+<div class="glabel">难度</div><div class="dtabs" id="dtabs"></div>
+<section class="papers"><h2>📄 往年真题专区（广东春考/依学考）</h2>
+<div class="note">整卷点链接看原文；下方刷题里带「真题」标签的是精选原题，标注年份科目。核实不到原文的只放链接，不拿自编题冒充。</div>
+<a href="https://sjds.net/632031.html" target="_blank" rel="noopener">2025年第一次学考 · 语文整卷<span>23小题/150分/120分钟 · 来源：四季读书网转载</span></a>
+<a href="https://33902633.s21i.faiusr.com/61/ABUIABA9GAAgq8WfygYol6aSHA.pdf" target="_blank" rel="noopener">2025年第一次学考 · 数学整卷（B卷，含解析）<span>22小题/150分/90分钟 · 来源：学科网版PDF</span></a>
+<a href="https://www.feifustudio.com/xuexiziliao/gaozhong/gaokaozhenti/63584.html" target="_blank" rel="noopener">2024年春季学考 · 英语真题答案（考生回忆版）<span>含题型结构与参考答案，原文未核实，只放链接 · 来源：飞浮学习网</span></a>
+<a href="https://cdn.zizzs.com/1732153887985%E5%B9%BF%E4%B8%9C%E7%9C%812024%E5%B9%B4%E5%90%88%E6%A0%BC%E8%80%83%E8%AF%AD%E6%96%87%E7%AD%94%E6%A1%88.pdf" target="_blank" rel="noopener">2024年第一次学考 · 语文参考答案<span>含逐题解析 · 来源：zizzs</span></a>
+<a href="https://eea.gd.gov.cn/tzgg/content/post_4511603.html" target="_blank" rel="noopener">广东省教育考试院 · 2025年第一次学考官方通知<span>考试时间/科目/时长以官方为准</span></a>
+</section>
+<div class="hud">
+<svg class="rocket" id="rocket" viewBox="0 0 52 64" aria-hidden="true">
+<path class="flame" d="M26 64 C20 54 22 48 26 44 C30 48 32 54 26 64Z" fill="#ffb03d"/>
+<path class="flame" d="M26 58 C23 52 24 48 26 46 C28 48 29 52 26 58Z" fill="#ffe29a"/>
+<path d="M26 2 C34 10 37 20 37 32 L37 42 L15 42 L15 32 C15 20 18 10 26 2Z" fill="#f2f6ff"/>
+<path d="M26 2 C30 6 33 11 35 17 L17 17 C19 11 22 6 26 2Z" fill="#ff6b6b"/>
+<circle cx="26" cy="27" r="6" fill="#7fc4ff" stroke="#2b5ea7" stroke-width="2.5"/>
+<path d="M15 34 C9 40 7 46 8 50 L15 46Z" fill="#ff8a3d"/>
+<path d="M37 34 C43 40 45 46 44 50 L37 46Z" fill="#ff8a3d"/>
+<rect x="19" y="42" width="14" height="5" rx="2" fill="#2b5ea7"/>
+</svg>
+<div class="hudmid">
+<div class="meta"><span id="prog"></span><span>完成度 <b id="pct">0%</b></span><span id="score"></span></div>
+<div class="bar"><i id="bar"></i></div>
+</div>
+<div class="combo" id="combo"><div class="n" id="comboN">x0</div><div class="w" id="comboW">待点火</div></div>
+</div>
+<div id="app"></div>
+</div>
+<footer>Muse 陪你刷 · 错题会分析知识点，刷完有总结</footer>
+<script>
+const Q=[
+/* 英语15：情景交际3 语法/被动/时态5 完形连接3 固定短语4 */
+{s:"英语",t:"情景交际",d:"简单",g:["初一", "初二", "初三", "春考"],q:"— Thank you very much for your help.\n— ______",o:["You're welcome.","Never mind.","Good luck!","Congratulations!"],a:0,
+ e:"道谢的固定回复是 You're welcome（不客气）。",tr:"题：非常感谢你的帮助。",tro:["不客气。","没关系。","祝你好运！","恭喜你！"]},
+{s:"英语",t:"情景交际",d:"简单",g:["初一", "初二", "初三", "春考"],q:"— I'm sorry I broke your cup.\n— ______",o:["You're welcome.","Never mind.","Congratulations!","Why not?"],a:1,
+ e:"道歉的固定回复是 Never mind（没关系）。",tr:"题：对不起，我打碎了你的杯子。",tro:["不客气。","没关系。","恭喜你！","为什么不呢？"]},
+{s:"英语",t:"情景交际",d:"简单",g:["初一", "初二", "初三", "春考"],q:"— I passed the exam!\n— ______",o:["Good luck!","Never mind.","Congratulations!","You're welcome."],a:2,
+ e:"祝贺别人成功用 Congratulations!",tr:"题：我考试通过了！",tro:["祝你好运！","没关系。","恭喜你！","不客气。"]},
+{s:"英语",t:"被动语态",d:"中等",g:["初二", "初三", "高一", "春考"],q:"The book ______ by a famous writer last year.",o:["wrote","was written","writes","is writing"],a:1,
+ e:"书是被写的，用被动 be+过去分词；last year 是过去，was written。",tr:"题：这本书去年由一位著名作家写成。",tro:["写（过去式，主动）","被写（过去被动）","写（第三人称）","正在写"]},
+{s:"英语",t:"被动语态",d:"中等",g:["初二", "初三", "高一", "春考"],q:"Our classroom ______ every day.",o:["cleans","cleaned","is cleaned","clean"],a:2,
+ e:"教室是被打扫的，every day 是一般现在时：is cleaned。",tr:"题：我们的教室每天都被打扫。",tro:["打扫（第三人称）","打扫了（过去式）","被打扫（现在被动）","打扫（原形）"]},
+{s:"英语",t:"时态",d:"简单",g:["初一", "初二", "初三", "春考"],q:"He ______ to school by bus yesterday.",o:["go","goes","went","will go"],a:2,
+ e:"yesterday 标志过去时，go 的过去式是 went。",tr:"题：他昨天坐公交去学校。",tro:["去（原形）","去（第三人称）","去了（过去式）","将去"]},
+{s:"英语",t:"时态",d:"中等",g:["初二", "初三", "高一", "春考"],q:"I ______ here since 2020.",o:["live","lived","have lived","will live"],a:2,
+ e:"since+时间点用现在完成时 have done。",tr:"题：我自从2020年就住在这里。",tro:["住（原形）","住过（过去式）","一直住着（现在完成时）","将住"]},
+{s:"英语",t:"时态",d:"简单",g:["初一", "初二", "初三", "春考"],q:"We ______ a picnic tomorrow if it is fine.",o:["have","had","will have","has"],a:2,
+ e:"tomorrow 标志将来时 will+原形。",tr:"题：如果明天天气好，我们去野餐。",tro:["有（原形）","有过（过去式）","将有（将来时）","有（第三人称）"]},
+{s:"英语",t:"完形连接词",d:"简单",g:["初一", "初二", "初三", "春考"],q:"He is very tired, ______ he keeps working.",o:["and","but","so","because"],a:1,
+ e:"前后意思相反（累却继续干），选转折 but。",tr:"题：他很累，但他继续工作。",tro:["而且","但是","所以","因为"]},
+{s:"英语",t:"完形连接词",d:"较难",g:["初三", "高一", "高二", "高三", "春考"],q:"______ it rained hard, they still went out.",o:["Because","Although","So","But"],a:1,
+ e:"让步：虽然雨大还是出门，Although 开头，后面不能再加 but。",tr:"题：虽然雨下得很大，他们还是出去了。",tro:["因为","虽然","所以","但是"]},
+{s:"英语",t:"完形连接词",d:"简单",g:["初一", "初二", "初三", "春考"],q:"She stayed at home ______ she was ill.",o:["but","so","because","although"],a:2,
+ e:"后半句是原因（生病），选 because。",tr:"题：她待在家里，因为她生病了。",tro:["但是","所以","因为","虽然"]},
+{s:"英语",t:"固定短语",d:"较难",g:["初三", "高一", "高二", "高三", "春考"],q:"I look forward to ______ from you.",o:["hear","hearing","heard","hears"],a:1,
+ e:"look forward to 后面加 -ing，这是固定搭配，别被 to 骗。",tr:"题：我期待收到你的来信。",tro:["听（原形）","听到（动名词）","听了（过去式）","听（第三人称）"]},
+{s:"英语",t:"固定短语",d:"中等",g:["初二", "初三", "高一", "春考"],q:"She is interested in ______ English.",o:["learn","learning","learned","learns"],a:1,
+ e:"介词 in 后动词加 -ing：be interested in learning。",tr:"题：她对学英语感兴趣。",tro:["学（原形）","学习（动名词）","学了（过去式）","学（第三人称）"]},
+{s:"英语",t:"易混动词",d:"简单",g:["初一", "初二", "初三", "春考"],q:"Can I ______ your pen? I'll return it soon.",o:["lend","borrow","keep","buy"],a:1,
+ e:"borrow 是借入（向别人借），lend 是借出。",tr:"题：我能借你的笔吗？我很快还。",tro:["借出","借入","保留","买"]},
+{s:"英语",t:"易混动词",d:"较难",g:["初三", "高一", "高二", "高三", "春考"],q:"It ______ me two hours to finish the homework.",o:["spent","cost","took","paid"],a:2,
+ e:"It takes sb. time to do 是固定句型；spend 的主语是人。",tr:"题：我花了两小时完成作业。",tro:["花费（人作主语）","花费（物作主语）","花费（It takes句型）","付款"]},
+/* 语文10：实词6 虚词3 断句1 */
+{s:"语文",t:"文言实词",d:"较难",g:["初三", "高一", "高二", "高三", "春考"],q:"「率妻子邑人来此绝境」中「妻子」的意思是？",o:["妻子（老婆）","妻子和儿女","妻子的孩子","女子的统称"],a:1,
+ e:"古今异义：妻子=妻和子（儿女）。你上次错的，记住。"},
+{s:"语文",t:"文言实词",d:"较难",g:["初三", "高一", "高二", "高三", "春考"],q:"「媵人持汤沃灌」中「汤」的意思是？",o:["汤水（菜汤）","热水","药汤","洗澡水"],a:1,
+ e:"古今异义：汤=热水。"},
+{s:"语文",t:"文言实词",d:"较难",g:["初三", "高一", "高二", "高三", "春考"],q:"「兵革非不坚利也」中「兵」的意思是？",o:["士兵","战争","兵器","军队"],a:2,
+ e:"兵革并列，都是武器装备，兵=兵器。"},
+{s:"语文",t:"文言实词",d:"中等",g:["初二", "初三", "高一", "高二", "春考"],q:"「夸父与日逐走」中「走」的意思是？",o:["走路","跑","离开","逃跑"],a:1,
+ e:"古今异义：走=跑。"},
+{s:"语文",t:"文言实词",d:"中等",g:["初二", "初三", "高一", "高二", "春考"],q:"「感时花溅泪，恨别鸟惊心」中「恨」的意思是？",o:["仇恨","遗憾","讨厌","后悔"],a:1,
+ e:"古今异义：恨=遗憾。"},
+{s:"语文",t:"文言实词",d:"中等",g:["初二", "初三", "高一", "高二", "春考"],q:"「学而时习之，不亦说乎」中「说」的意思是？",o:["说话","愉快（通悦）","解释","劝说"],a:1,
+ e:"通假字：说通悦，愉快。"},
+{s:"语文",t:"文言虚词",d:"简单",g:["初一", "初二", "初三", "高一", "春考"],q:"「学而时习之」中「而」表示？",o:["转折","顺承","修饰","因果"],a:1,
+ e:"学了然后按时复习，前后顺承。"},
+{s:"语文",t:"文言虚词",d:"简单",g:["初一", "初二", "初三", "高一", "春考"],q:"「以刀劈狼首」中「以」的意思是？",o:["因为","用","来","把"],a:1,
+ e:"以+工具=用。"},
+{s:"语文",t:"文言虚词",d:"较难",g:["初三", "高一", "高二", "高三", "春考"],q:"「孔子云：何陋之有？」中「之」的作用是？",o:["的","代词","宾语前置标志","取消句子独立性"],a:2,
+ e:"何陋之有=有什么简陋的，之是宾语前置标志。"},
+{s:"语文",t:"断句",d:"较难",g:["初三", "高一", "高二", "高三", "春考"],q:"「其一犬坐于前」正确的断句是？",o:["其一 / 犬坐于前","其 / 一犬坐于前","其一犬 / 坐于前","其一犬坐 / 于前"],a:0,
+ e:"其一=其中一只（狼），犬坐=像狗一样坐。先找主语再断。"},
+/* 数学5：防粗心 */
+{s:"数学",t:"防粗心·集合",d:"中等",g:["初二", "初三", "高一", "春考"],q:"集合 {1,2,3} 与 {2,3,4} 的并集有几个元素？",o:["6个","5个","4个","3个"],a:2,
+ e:"并集 {1,2,3,4}，重复的2、3只算一次。集合题先去重。"},
+{s:"数学",t:"防粗心·概率",d:"中等",g:["初二", "初三", "高一", "春考"],q:"袋里3个红球2个白球，摸出红球的概率是？",o:["2/5","3/5","3/2","1/2"],a:1,
+ e:"红球3个，总数5个，3/5。先数清谁是谁，别反了。"},
+{s:"数学",t:"防粗心·中线",d:"简单",g:["初一", "初二", "春考"],q:"三角形中线连接的是？",o:["顶点和对边中点","两边中点","顶点和对边垂足","两角平分线"],a:0,
+ e:"中线：顶点→对边中点。用公式前先问：这条线连的是哪两个点？"},
+{s:"数学",t:"防粗心·直角三角形",d:"中等",g:["初二", "初三", "高一", "春考"],q:"直角三角形斜边上的中线等于？",o:["斜边的一半","直角边的一半","斜边","高的一半"],a:0,
+ e:"斜边中点到三个顶点距离相等，中线=斜边一半。注意是斜边，不是直角边。"},
+{s:"数学",t:"防粗心·符号",d:"较难",g:["初一", "初二", "初三", "春考"],q:"(-2)² 和 -2² 的结果分别是？",o:["4 和 4","4 和 -4","-4 和 4","-4 和 -4"],a:1,
+ e:"(-2)²=4；-2²=-(2²)=-4。括号在不在，结果反着来。"},
+/* 历史8 */
+{s:"历史",t:"古代史",d:"简单",g:["初一", "初二", "初三"],q:"中国历史上第一个统一的中央集权王朝是？",o:["汉朝","秦朝","唐朝","宋朝"],a:1,e:"公元前221年秦始皇统一六国，建立秦朝。"},
+{s:"历史",t:"古代史",d:"简单",g:["初一", "初二", "初三"],q:"「贞观之治」是哪位皇帝在位时的局面？",o:["汉武帝","唐太宗李世民","宋太祖","明太祖"],a:1,e:"唐太宗李世民年号贞观，开创贞观之治。"},
+{s:"历史",t:"近代史",d:"中等",g:["初二", "初三", "高一"],q:"鸦片战争爆发于哪一年？",o:["1839年","1840年","1842年","1856年"],a:1,e:"1840年鸦片战争爆发，1842年签订《南京条约》。"},
+{s:"历史",t:"近代史",d:"简单",g:["初一", "初二", "初三"],q:"辛亥革命推翻了哪个朝代的统治？",o:["明朝","清朝","元朝","宋朝"],a:1,e:"1911年辛亥革命推翻清朝，结束两千多年帝制。"},
+{s:"历史",t:"现代史",d:"简单",g:["初一", "初二", "初三"],q:"中华人民共和国成立于？",o:["1945年","1949年","1956年","1978年"],a:1,e:"1949年10月1日中华人民共和国成立。"},
+{s:"历史",t:"现代史",d:"简单",g:["初一", "初二", "初三"],q:"改革开放开始于哪一年？",o:["1976年","1978年","1984年","1992年"],a:1,e:"1978年十一届三中全会作出改革开放决策。"},
+{s:"历史",t:"世界史",d:"中等",g:["初二", "初三", "高一"],q:"第一次世界大战开始于？",o:["1914年","1918年","1939年","1945年"],a:0,e:"1914年一战爆发，1918年结束。"},
+{s:"历史",t:"世界史",d:"中等",g:["初二", "初三", "高一"],q:"文艺复兴最早兴起于哪个国家？",o:["英国","法国","意大利","西班牙"],a:2,e:"14世纪文艺复兴兴起于意大利。"},
+/* 地理8 */
+{s:"地理",t:"中国地理",d:"简单",g:["初一", "初二", "初三"],q:"中国面积最大的省级行政区是？",o:["西藏","新疆","内蒙古","青海"],a:1,e:"新疆维吾尔自治区面积约166万平方千米，全国最大。"},
+{s:"地理",t:"中国地理",d:"简单",g:["初一", "初二", "初三"],q:"长江最终注入哪个海？",o:["渤海","黄海","东海","南海"],a:2,e:"长江在上海附近注入东海。"},
+{s:"地理",t:"中国地理",d:"简单",g:["初一", "初二", "初三"],q:"中国地势的总体特点是？",o:["东高西低","西高东低","南高北低","中间高四周低"],a:1,e:"西高东低，呈三级阶梯状分布。"},
+{s:"地理",t:"世界地理",d:"简单",g:["初一", "初二", "初三"],q:"世界上面积最大的大洋是？",o:["大西洋","印度洋","北冰洋","太平洋"],a:3,e:"太平洋面积最大，约占地球表面三分之一。"},
+{s:"地理",t:"世界地理",d:"较难",g:["初三", "高一", "高二"],q:"赤道穿过的大洲不包括？",o:["非洲","亚洲","欧洲","南美洲"],a:2,e:"赤道穿过非洲、亚洲、大洋洲、南美洲，不穿欧洲。"},
+{s:"地理",t:"自然地理",d:"简单",g:["初一", "初二", "初三"],q:"地球自转一周的时间约是？",o:["12小时","24小时","30天","365天"],a:1,e:"地球自转一圈约24小时，形成昼夜交替。"},
+{s:"地理",t:"自然地理",d:"简单",g:["初一", "初二", "初三"],q:"下列哪种气候主要分布在赤道附近？",o:["热带雨林气候","温带季风气候","地中海气候","极地气候"],a:0,e:"赤道附近终年高温多雨，是热带雨林气候。"},
+{s:"地理",t:"中国地理",d:"中等",g:["初二", "初三", "高一"],q:"黄河发源于哪个高原？",o:["云贵高原","黄土高原","青藏高原","内蒙古高原"],a:2,e:"黄河发源于青藏高原巴颜喀拉山脉。"},
+/* 政治8 */
+{s:"政治",t:"公民常识",d:"简单",g:["初一", "初二", "初三"],q:"我国公民享有选举权和被选举权的最低年龄是？",o:["16周岁","18周岁","20周岁","22周岁"],a:1,e:"年满18周岁的公民享有选举权和被选举权。"},
+{s:"政治",t:"国家机构",d:"简单",g:["初一", "初二", "初三"],q:"我国最高国家权力机关是？",o:["国务院","最高人民法院","全国人民代表大会","中央军事委员会"],a:2,e:"全国人民代表大会是最高国家权力机关。"},
+{s:"政治",t:"宪法常识",d:"简单",g:["初一", "初二", "初三"],q:"我国的根本大法是？",o:["民法典","刑法","宪法","行政法"],a:2,e:"宪法是国家的根本法，具有最高法律效力。"},
+{s:"政治",t:"公民常识",d:"中等",g:["初二", "初三", "高一"],q:"下列属于公民基本义务的是？",o:["受教育","依法纳税","选举","监督"],a:1,e:"依法纳税是公民的基本义务；受教育既是权利也是义务。"},
+{s:"政治",t:"经济常识",d:"简单",g:["初一", "初二", "初三"],q:"下列属于公有制经济的是？",o:["个体经济","私营经济","国有经济","外资经济"],a:2,e:"公有制经济包括国有经济、集体经济等。"},
+{s:"政治",t:"国家机构",d:"简单",g:["初一", "初二", "初三"],q:"我国的根本政治制度是？",o:["人民代表大会制度","民族区域自治制度","基层群众自治制度","多党合作制度"],a:0,e:"人民代表大会制度是我国的根本政治制度。"},
+{s:"政治",t:"法治常识",d:"简单",g:["初一", "初二", "初三"],q:"未成年人保护法保护的是未满多少周岁的人？",o:["14周岁","16周岁","18周岁","20周岁"],a:2,e:"未成年人指未满18周岁的公民。"},
+{s:"政治",t:"国情常识",d:"中等",g:["初二", "初三", "高一"],q:"我国现阶段的基本国情是？",o:["已实现现代化","仍处于社会主义初级阶段","已进入发达国家行列","全面建成小康社会后无需发展"],a:1,e:"我国仍处于并将长期处于社会主义初级阶段。"},
+/* 生物8 */
+{s:"生物",t:"细胞",d:"简单",g:["初一", "初二", "初三"],q:"植物细胞进行光合作用的场所是？",o:["线粒体","叶绿体","细胞核","液泡"],a:1,e:"叶绿体是光合作用的场所，线粒体是呼吸作用场所。"},
+{s:"生物",t:"细胞",d:"简单",g:["初一", "初二", "初三"],q:"细胞的控制中心是？",o:["细胞膜","细胞质","细胞核","线粒体"],a:2,e:"细胞核含有遗传物质，是细胞的控制中心。"},
+{s:"生物",t:"人体",d:"简单",g:["初一", "初二", "初三"],q:"人体消化和吸收营养物质的主要器官是？",o:["胃","小肠","大肠","肝脏"],a:1,e:"小肠是消化和吸收的主要场所。"},
+{s:"生物",t:"人体",d:"简单",g:["初一", "初二", "初三"],q:"血液中负责运输氧气的是？",o:["白细胞","血小板","红细胞","血浆"],a:2,e:"红细胞含血红蛋白，负责运输氧气。"},
+{s:"生物",t:"植物",d:"中等",g:["初二", "初三", "高一"],q:"种子萌发不需要的条件是？",o:["适宜温度","一定水分","充足空气","阳光照射"],a:3,e:"种子萌发需要适宜温度、一定水分、充足空气，不需要阳光。"},
+{s:"生物",t:"生态",d:"简单",g:["初一", "初二", "初三"],q:"生态系统中生产者主要指？",o:["动物","绿色植物","细菌","真菌"],a:1,e:"绿色植物能制造有机物，是生产者。"},
+{s:"生物",t:"遗传",d:"中等",g:["初二", "初三", "高一"],q:"人的体细胞中染色体数目是？",o:["23条","46条","23对的一半","92条"],a:1,e:"人体细胞有23对、共46条染色体。"},
+{s:"生物",t:"微生物",d:"中等",g:["初二", "初三", "高一"],q:"下列属于细菌的是？",o:["酵母菌","大肠杆菌","蘑菇","霉菌"],a:1,e:"大肠杆菌是细菌；酵母菌、蘑菇、霉菌是真菌。"},
+/* 高中补题：保证高二高三有题刷 */
+{s:"数学",t:"函数",d:"中等",g:["高一","高二","高三","春考"],q:"函数 f(x)=x²-2x 的最小值是？",o:["-1","0","1","-2"],a:0,e:"配方 f(x)=(x-1)²-1，最小值 -1。"},
+{s:"数学",t:"导数",d:"较难",g:["高二","高三"],q:"函数 f(x)=x³ 的导数是？",o:["x²","3x²","3x","x³/3"],a:1,e:"幂函数求导：(x³)'=3x²。"},
+{s:"数学",t:"三角函数",d:"中等",g:["高一","高二","高三","春考"],q:"sin²x+cos²x 等于？",o:["0","1","2","tan x"],a:1,e:"同角三角函数基本关系：sin²x+cos²x=1。"},
+{s:"英语",t:"定语从句",d:"较难",g:["高一","高二","高三","春考"],q:"The man ______ is talking to my teacher is my father.",o:["which","who","whom","whose"],a:1,e:"先行词是人且在从句中作主语，用 who。",tr:"题：正在和我老师说话的那个人是我爸爸。",tro:["哪一个（指物）","谁（指人作主语）","谁（指人作宾语）","谁的"]},
+{s:"英语",t:"虚拟语气",d:"较难",g:["高二","高三"],q:"If I ______ you, I would study harder.",o:["am","was","were","be"],a:2,e:"与现在事实相反的虚拟语气，be 动词一律用 were。",tr:"题：如果我是你，我会更努力学习。",tro:["是（现在时）","是（过去时）","是（虚拟语气 were）","是（原形）"]},
+{s:"英语",t:"非谓语",d:"中等",g:["高一","高二","高三","春考"],q:"______ the homework, he went out to play.",o:["Finish","Finished","Finishing","To finish"],a:2,e:"主语 he 主动完成作业，用现在分词 Finishing 作状语。",tr:"题：做完作业后，他出去玩了。",tro:["完成（原形）","完成的（过去分词）","完成着（现在分词）","为了完成（不定式）"]},
+{s:"语文",t:"现代文常识",d:"中等",g:["高一","高二","高三","春考"],q:"《荷塘月色》的作者是？",o:["鲁迅","朱自清","老舍","巴金"],a:1,e:"《荷塘月色》是朱自清的散文名篇。"},
+{s:"语文",t:"文言实词",d:"较难",g:["高二","高三","春考"],q:"「臣本布衣，躬耕于南阳」中「布衣」指？",o:["布做的衣服","平民","穷人","农民"],a:1,e:"布衣借代平民百姓。"},
+{s:"历史",t:"世界史",d:"中等",g:["高一","高二","高三"],q:"第二次世界大战全面爆发的标志是？",o:["日本侵华","德国闪击波兰","珍珠港事件","诺曼底登陆"],a:1,e:"1939年德国闪击波兰，二战全面爆发。"},
+{s:"地理",t:"自然地理",d:"中等",g:["高一","高二","高三"],q:"下列属于可再生资源的是？",o:["煤炭","石油","太阳能","天然气"],a:2,e:"太阳能可再生，化石燃料不可再生。"},
+{s:"政治",t:"经济常识",d:"中等",g:["高一","高二","高三"],q:"市场在资源配置中起什么作用？",o:["基础性作用","决定性作用","辅助作用","无作用"],a:1,e:"使市场在资源配置中起决定性作用。"},
+{s:"生物",t:"遗传",d:"较难",g:["高一","高二","高三"],q:"DNA 双螺旋结构的提出者是？",o:["达尔文","沃森和克里克","孟德尔","巴斯德"],a:1,e:"1953年沃森和克里克提出 DNA 双螺旋结构模型。"},
+{s:"数学",t:"一元一次方程",d:"简单",g:["初一","初二","春考"],q:"方程 2x+3=7 的解是？",o:["x=1","x=2","x=3","x=5"],a:1,e:"2x=4，x=2。"},
+{s:"英语",t:"日常交际",d:"简单",g:["初一","初二","春考"],q:"— How are you?\n— ______",o:["I'm fine, thank you.","I'm a student.","It's a book.","Goodbye."],a:0,e:"问候身体状况，回答 I'm fine。",tr:"题：你好吗？",tro:["我很好，谢谢。","我是一名学生。","这是一本书。","再见。"]},
+/* 真题精选（核实原文，标注来源） */
+{s:"数学",t:"2025真题第1题",d:"简单",g:["高一","春考"],q:"已知集合 M={0,1,2}，N={1,2,3}，则 M∩N =（ ）",o:["{1,2}","{0,1,2}","{1,2,3}","{0,1,2,3}"],a:0,
+ e:"交集取公共元素：1和2。来源：2025年第一次广东学考数学B卷第1题（学科网版）。"},
+{s:"数学",t:"2025真题第2题",d:"简单",g:["高二","春考"],q:"复数 z=4-3i 在复平面内对应的点位于（ ）",o:["第一象限","第二象限","第三象限","第四象限"],a:3,
+ e:"对应点(4,-3)，横正纵负在第四象限。来源：2025年第一次广东学考数学B卷第2题。"},
+{s:"语文",t:"2025真题第10题",d:"中等",g:["高一","高二","春考"],q:"作家、作品、人物对应错误的一项是（ ）",o:["曹禺《雷雨》周萍","老舍《茶馆》王利发","茹志娟《百合花》香雪","托尔斯泰《复活》卡秋莎"],a:2,
+ e:"香雪出自铁凝《哦，香雪》，不是《百合花》。来源：2025年第一次广东学考语文第10题（四季读书网转载整卷）。"},
+
+];
+/* 知识点标签：由 t 归一化生成 tag，支撑错误分析 */
+const TAGMAP={"防粗心·集合":"防粗心","防粗心·概率":"防粗心","防粗心·中线":"防粗心","防粗心·直角三角形":"防粗心","防粗心·符号":"防粗心",
+"2025真题第1题":"集合（真题）","2025真题第2题":"复数（真题）","2025真题第10题":"文学常识（真题）","日常交际":"情景交际"};
+Q.forEach(q=>q.tag=TAGMAP[q.t]||q.t);
+const CHEER=["稳！","就是这个节奏","拿捏了","这题难不倒你","火箭又快了一点","漂亮","继续冲"];
+const COMBO_CHEER={2:"点火成功，手感来了",3:"加速中，别停",5:"五连对，起飞了",8:"八连对，这状态绝了",10:"十连对，封神了"};
+let cat="全部",diffSel="全部",gradeSel="全部",list=[],idx=0,right=0,wrong=[],answered=false;
+let combo=0,maxCombo=0,results=[],startTime=0,mode="normal";
+const gradeList=["全部","初一","初二","初三","高一","高二","高三","春考"];
+const gtabs=document.getElementById("gtabs");
+gradeList.forEach(gr=>{const b=document.createElement("button");b.textContent=(gr==="全部"?"全部年级":gr)+` ${gr==="全部"?Q.length:Q.filter(q=>q.g.includes(gr)).length}道`;
+ b.onclick=()=>{gradeSel=gr;try{localStorage.setItem("study-grade",gr)}catch(e){} start(cat);};b.dataset.g=gr;gtabs.appendChild(b);});
+const cats=["全部","英语","语文","数学","历史","地理","政治","生物"];
+const tabs=document.getElementById("tabs");
+cats.forEach(c=>{const b=document.createElement("button");b.textContent=c+(c==="全部"?"":` ${Q.filter(q=>q.s===c).length}道`);
+ b.onclick=()=>start(c);b.dataset.c=c;tabs.appendChild(b);});
+const diffs=["全部","简单","中等","较难"];
+const dtabs=document.getElementById("dtabs");
+diffs.forEach(d=>{const b=document.createElement("button");b.textContent=(d==="全部"?"全部难度":d)+` ${d==="全部"?Q.length:Q.filter(q=>q.d===d).length}道`;
+ b.onclick=()=>{diffSel=d;try{localStorage.setItem("study-diff",d)}catch(e){} start(cat);};b.dataset.d=d;dtabs.appendChild(b);});
+(function stars(){const box=document.getElementById("stars");let h="";
+ for(let i=0;i<40;i++){const s=(Math.random()*2+1).toFixed(1);
+  h+=`<i${i%4===0?' class="tw"':""} style="left:${(Math.random()*100).toFixed(1)}%;top:${(Math.random()*100).toFixed(1)}%;width:${s}px;height:${s}px${i%4===0?`;animation-delay:${(Math.random()*3.2).toFixed(2)}s`:""}"></i>`;}
+ box.innerHTML=h;})();
+/* 缓存常用节点，避免每次答题查 DOM */
+const EL={};["app","bar","pct","prog","score","combo","comboN","comboW","rocket"].forEach(id=>EL[id]=document.getElementById(id));
+let optBtns=[];
+function comboWord(c){return c>=5?"🚀 加速":c>=2?"🔥 点火":c===1?"连击":"待点火";}
+function hud(){
+ const total=list.length,doneN=results.length;
+ const pct=total?Math.round(doneN/total*100):0;
+ EL.bar.style.transform=`scaleX(${pct/100})`;
+ EL.pct.textContent=pct+"%";
+ EL.prog.textContent=total?`第 ${Math.min(idx+1,total)} / ${total} 题`:"";
+ EL.score.textContent=`对 ${right} · 错 ${wrong.length}`;
+ EL.comboN.textContent="x"+combo;
+ EL.comboW.textContent=comboWord(combo);
+}
+function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+/* 每轮打乱选项顺序，答案下标和英语选项翻译同步跟着变 */
+function shuffledQ(q){
+ const src=q.orig||q;
+ const order=shuffleArr(src.o.map((_,i)=>i));
+ const c=Object.assign({},src);
+ c.o=order.map(i=>src.o[i]);
+ c.a=order.indexOf(src.a);
+ if(src.tro)c.tro=order.map(i=>src.tro[i]);
+ c.orig=src;
+ return c;
+}
+function clearFilters(){
+ diffSel="全部";gradeSel="全部";
+ try{localStorage.setItem("study-diff","全部");localStorage.setItem("study-grade","全部");}catch(e){}
+ start("全部");
+}
+function start(c,retry,md){
+ cat=c;mode=md||"normal";try{localStorage.setItem("study-cat",c)}catch(e){}
+ list=(retry?retry.slice():Q.filter(q=>(c==="全部"||q.s===c)&&(diffSel==="全部"||q.d===diffSel)&&(gradeSel==="全部"||q.g.includes(gradeSel)))).map(shuffledQ);
+ idx=0;right=0;wrong=[];combo=0;maxCombo=0;results=[];startTime=Date.now();
+ tabs.childNodes.forEach(b=>b.classList.toggle("on",b.dataset.c===c));
+ gtabs.childNodes.forEach(b=>b.classList.toggle("on",b.dataset.g===gradeSel));
+ dtabs.childNodes.forEach(b=>b.classList.toggle("on",b.dataset.d===diffSel));
+ render();
+}
+function render(){
+ const app=EL.app;hud();
+ if(!list.length){app.innerHTML=`<div class="card done"><div>这个年级+科目+难度组合暂时没题</div><div style="color:#a9c4f5;margin:8px 0">建议放宽难度，或换个科目</div><button class="btn" onclick="diffSel='全部';try{localStorage.setItem('study-diff','全部')}catch(e){} start(cat)">放宽到全部难度</button><button class="btn ghost" onclick="clearFilters()">清除全部筛选</button></div>`;return;}
+ if(idx>=list.length){summary();return;}
+ answered=false;const q=list[idx];
+ app.innerHTML=`<div class="card"><span class="tag">${q.s} · ${q.tag}</span><span class="tag">${q.g.join("/")}</span><span class="tag ${q.d==="简单"?"d1":q.d==="中等"?"d2":"d3"}">${q.d}</span>
+  <div class="q">${q.q.replace(/\n/g,"<br>")}</div>
+  <div class="opts">${q.o.map((o,i)=>`<button class="opt" onclick="pick(${i})"><span class="L">${"ABCD"[i]}</span>${o}</button>`).join("")}</div>
+  <div class="fb" id="fb"></div>
+  <button class="next" id="next" onclick="idx++;render()">${idx===list.length-1?"看总结":"下一题 →"}</button></div>`;
+ optBtns=app.querySelectorAll(".opt");
+}
+function pick(i){
+ if(answered)return;answered=true;const q=list[idx],ok=i===q.a;
+ optBtns.forEach((b,j)=>{
+  b.disabled=true;
+  if(j===q.a)b.classList.add("right");
+  if(j===i&&!ok)b.classList.add("wrong");
+ });
+ results.push({q:q,ok:ok});
+ let cheer="";
+ if(ok){right++;combo++;maxCombo=Math.max(maxCombo,combo);
+  cheer=COMBO_CHEER[combo]||CHEER[Math.floor(Math.random()*CHEER.length)];
+  if(EL.combo.animate)EL.combo.animate([{transform:"scale(1)"},{transform:"scale(1.28)",offset:.4},{transform:"scale(1)"}],{duration:350,easing:"ease"});
+  EL.rocket.classList.add("boost");setTimeout(()=>EL.rocket.classList.remove("boost"),520);
+ }else{wrong.push(q);combo=0;cheer="没事，这题记下了，总结里帮你揪出来";}
+ let tr="";
+ if(q.s==="英语"&&q.tr){
+  tr=`<br><br>📖 ${q.tr}<br>`+q.tro.map((t,j)=>`${"ABCD"[j]}. ${t}`).join("<br>");
+ }
+ const fb=document.getElementById("fb");
+ fb.className="fb "+(ok?"ok":"no");fb.style.display="block";
+ fb.innerHTML=`<span class="cheer">${ok?"✅ "+cheer+"！":"❌ 答错了，正确答案是 "+"ABCD"[q.a]+"。"}</span><br>`+(ok?"":cheer+"<br>")+q.e+tr;
+ document.getElementById("next").style.display="block";
+ hud();
+}
+function groupStat(keyFn){
+ const m={};
+ results.forEach(r=>{const k=keyFn(r.q);if(!m[k])m[k]={ok:0,no:0};r.ok?m[k].ok++:m[k].no++;});
+ return Object.entries(m).map(([k,v])=>({k:k,ok:v.ok,no:v.no,total:v.ok+v.no}))
+  /* 最弱项按错误率排，样本越多权重越高（错1/1不压过错3/4） */
+  .sort((a,b)=>((b.no/b.total)*(b.total/(b.total+1)))-((a.no/a.total)*(a.total/(a.total+1)))||b.no-a.no||b.total-a.total);
+}
+function rows(stats){
+ return stats.map(s=>{const p=Math.round(s.ok/s.total*100);
+  return `<div class="row"><span class="nm">${s.k}</span><span class="tr"><i class="${p<60?"bad":p<80?"mid":""}" style="width:${p}%"></i></span><span class="ct">对${s.ok} 错${s.no}</span></div>`;}).join("");
+}
+function summary(){
+ const app=EL.app;
+ const total=list.length,acc=total?Math.round(right/total*100):0;
+ const secs=Math.max(1,Math.round((Date.now()-startTime)/1000));
+ const timeStr=secs>=60?Math.floor(secs/60)+"分"+(secs%60)+"秒":secs+"秒";
+ const bySubj=groupStat(q=>q.s),byTag=groupStat(q=>q.tag);
+ const weakTags=byTag.filter(s=>s.no>0);
+ let cheerLine;
+ if(acc===100)cheerLine="全对！这轮火箭直接进轨道了，状态保持住。";
+ else if(acc>=80)cheerLine="很稳，就差临门一脚。把错的那几道吃透，下一轮冲满分。";
+ else if(acc>=60)cheerLine="及格线以上，底子在。错题集中在下面几个知识点，专攻它们涨分最快。";
+ else if(acc>=40)cheerLine="别灰心，错得多说明找到问题了。先攻最弱的那个知识点，一次一个。";
+ else cheerLine="这轮是来探路的，探清楚了就是收获。降一档难度再刷，建立手感再往上冲。";
+ let weakHtml="";
+ if(weakTags.length){
+  const w=weakTags[0];
+  weakHtml=`<h3 class="sec">🎯 错误点分析</h3><div class="weak">
+   ${weakTags.map(s=>`「${s.k}」错 ${s.no} 道`).join("，")}。<br>
+   最弱项是<b>「${w.k}」</b>，${w.total} 道错 ${w.no} 道（错误率 ${Math.round(w.no/w.total*100)}%）${weakTags.length>1?"，先攻它":""}。点下面「刷类似易错题」专门练这一类${gradeSel!=="全部"?`，专练只抽${gradeSel}年级的题`:""}。</div>`;
+ }else{
+  weakHtml=`<h3 class="sec">🎯 错误点分析</h3><div class="weak">这轮没有错题，知识点全过关。可以升一档难度，或者换个科目继续。</div>`;
+ }
+ app.innerHTML=`<div class="card done">
+  <div style="color:#a9c4f5">🏁 本轮总结${mode==="similar"?"（易错题专练）":mode==="retry"?"（错题重练）":""}</div>
+  <div class="big">${right} / ${total}</div>
+  <div class="cheerline">${cheerLine}</div>
+  <div class="sumgrid">
+   <div><b>${acc}%</b><span>正确率</span></div>
+   <div><b>${timeStr}</b><span>用时</span></div>
+   <div><b>x${maxCombo}</b><span>最高连击</span></div>
+  </div>
+  <h3 class="sec">📚 各科目对错</h3>${rows(bySubj)}
+  <h3 class="sec">🧩 各知识点对错</h3>${rows(byTag)}
+  ${weakHtml}
+  ${wrong.length?`<button class="btn" onclick="similar()">🔥 刷类似易错题</button>
+  <button class="btn ghost" onclick="start(cat,wrong,'retry')">只重练这 ${wrong.length} 道错题</button>`:""}
+  <button class="btn ghost" onclick="start(cat)">再来一轮</button>
+ </div>`;
+ hud();
+}
+function similar(){
+ const wrongOrig=wrong.map(q=>q.orig||q);
+ const tags=[...new Set(wrongOrig.map(q=>q.tag))];
+ const wrongSet=new Set(wrongOrig);
+ const inGrade=q=>gradeSel==="全部"||q.g.includes(gradeSel);
+ /* 同类题池先洗牌再抽，每次抽到的不一样；只抽当前年级 */
+ let pool=shuffleArr(Q.filter(q=>tags.includes(q.tag)&&!wrongSet.has(q)&&inGrade(q)));
+ /* 同类题不够：补同科目同难度（同样限当前年级、先洗牌） */
+ if(pool.length<wrongOrig.length){
+  const subs=[...new Set(wrongOrig.map(q=>q.s))],diffsW=[...new Set(wrongOrig.map(q=>q.d))];
+  const extra=shuffleArr(Q.filter(q=>subs.includes(q.s)&&diffsW.includes(q.d)&&!wrongSet.has(q)&&!pool.includes(q)&&inGrade(q)));
+  pool=pool.concat(extra);
+ }
+ let next=shuffleArr(wrongOrig.concat(pool).slice(0,Math.max(wrongOrig.length*2,6)));
+ start(cat,next,"similar");
+}
+let saved="全部",savedD="全部",savedG="全部";try{saved=localStorage.getItem("study-cat")||"全部";savedD=localStorage.getItem("study-diff")||"全部";savedG=localStorage.getItem("study-grade")||"全部"}catch(e){}
+diffSel=diffs.includes(savedD)?savedD:"全部";gradeSel=gradeList.includes(savedG)?savedG:"全部";
+start(cats.includes(saved)?saved:"全部");
+</script></body></html>
