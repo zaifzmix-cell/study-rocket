@@ -90,7 +90,7 @@ footer{position:relative;z-index:1;text-align:center;color:#7d9bd6;font-size:12.
 
 .mtabs{display:flex;gap:8px;padding:8px 2px}
 .mtabs button{flex:1;border:1.5px solid rgba(140,180,255,.45);background:rgba(20,40,95,.65);color:#dbe9ff;border-radius:14px;padding:12px;font-size:15.5px;font-weight:800;cursor:pointer}
-.mtabs button.on{background:linear-gradient(90deg,#ff8a3d,#ffb03d);border-color:#ffb03d;color:#2b1600}
+.mtabs button.on,.tabs button.on,.gtabs button.on,.dtabs button.on{background:linear-gradient(90deg,#ff8a3d,#ffb03d);border-color:#ffd28a;color:#2b1600;box-shadow:0 0 0 2px rgba(255,210,138,.85),0 0 16px rgba(255,176,61,.75)}
 .figbox{position:relative;background:#f4f8ff;border-radius:14px;margin:12px 0;overflow:hidden}
 .figbox svg{display:block;width:100%;height:auto}
 .figbox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;pointer-events:none}
@@ -118,11 +118,11 @@ textarea.draft{width:100%;min-height:110px;padding:14px;border-radius:14px;borde
 <div class="glabel">模式</div>
 <div class="mtabs"><button id="mChoice" onclick="setMode('choice')">🎯 选择题专练</button><button id="mNormal" class="on" onclick="setMode('normal')">⚡ 练习模式</button><button id="mExam" onclick="setMode('exam')">📝 考试模式</button></div>
 <div class="mtabs"><button id="langSimp" class="on" onclick="setLang('simp')">简体</button><button id="langTrad" onclick="setLang('trad')">繁體</button></div>
-<div class="mtabs"><button id="wbBtn" onclick="showWrongBook()">📕 错题本（0）</button><button onclick="showWeak()">📊 我的弱项</button></div>
+<div class="mtabs"><button id="wbBtn" onclick="showWrongBook()">📕 错题本（0）</button><button id="weakBtn" onclick="showWeak()">📊 我的弱项</button></div>
 <div class="mtabs"><label class="wbrow" style="margin-top:0;flex:1"><input type="checkbox" id="vibChk" onchange="setVibrate(this.checked)"><span>📳 震动反馈（答对轻震、答错震两下）</span></label><label id="vibSwitchWrap" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden" aria-hidden="true"><input type="checkbox" switch id="vibSwitch" tabindex="-1"></label></div>
 <div class="glabel" id="modeHint">练习模式：每题答完立即看答案解析</div>
 <button class="btn" id="submitBtn" style="display:none" onclick="submitPaper()">🧾 立即交卷</button>
-<section class="papers" id="papersSec"><div id="realMainland"><h2>📄 往年真题专区（广东春考/依学考）</h2>
+<section class="papers" id="papersSec"><button id="realToggle" class="btn" style="width:100%" onclick="toggleReal()">📄 真题专区 ▾</button><div id="realPanel" style="display:none"><div id="realMainland"><h2>📄 往年真题专区（广东春考/依学考）</h2>
 <div class="note">选年份和科目，点开始直接在站内答真题；只收录能核对题干、选项、答案的真题，核实不到的不编。</div>
 <div class="glabel">年份</div><div class="mtabs" id="realYears"></div>
 <div class="glabel">科目</div><div class="mtabs" id="realSubjs"></div>
@@ -133,7 +133,7 @@ textarea.draft{width:100%;min-height:110px;padding:14px;border-radius:14px;borde
 <a href="https://33902633.s21i.faiusr.com/61/ABUIABA9GAAgq8WfygYol6aSHA.pdf" target="_blank" rel="noopener" style="display:inline;border:0;padding:0">2025数学</a> ·
 <a href="https://www.feifustudio.com/xuexiziliao/gaozhong/gaokaozhenti/63584.html" target="_blank" rel="noopener" style="display:inline;border:0;padding:0">2024英语回忆版</a> ·
 <a href="https://cdn.zizzs.com/1732153887985%E5%B9%BF%E4%B8%9C%E7%9C%812024%E5%B9%B4%E5%90%88%E6%A0%BC%E8%80%83%E8%AF%AD%E6%96%87%E7%AD%94%E6%A1%88.pdf" target="_blank" rel="noopener" style="display:inline;border:0;padding:0">2024语文答案</a></div>
-</div><div id="realTaichung" style="display:none"><h2>📄 台中真题专区（國中會考）</h2><div class="note" style="font-size:17px;padding:14px 0">🚧 未完待续，敬请期待</div></div></section>
+</div><div id="realTaichung" style="display:none"><h2>📄 台中真题专区（國中會考）</h2><div class="note" style="font-size:17px;padding:14px 0">🚧 未完待续，敬请期待</div></div></div></section>
 <div class="hud">
 <svg class="rocket" id="rocket" viewBox="0 0 52 64" aria-hidden="true">
 <path class="flame" d="M26 64 C20 54 22 48 26 44 C30 48 32 54 26 64Z" fill="#ffb03d"/>
@@ -5871,8 +5871,23 @@ function subjMatch(q,c){if(c==="全部")return true;
  return q.s===c;}
 const gtabs=document.getElementById("gtabs");
 const tabs=document.getElementById("tabs");
+function toggleReal(){
+ const p=document.getElementById("realPanel"),b=document.getElementById("realToggle");
+ if(!p)return;
+ const open=p.style.display==="none";
+ p.style.display=open?"":"none";
+ if(b){b.classList.toggle("on",open);
+  b.textContent=(regionSel==="台中"?"📄 台中真题专区":"📄 真题专区")+(open?" ▴":" ▾");}
+}
+function setViewBtn(name){
+ const w=document.getElementById("wbBtn"),k=document.getElementById("weakBtn");
+ if(w)w.classList.toggle("on",name==="wb");
+ if(k)k.classList.toggle("on",name==="weak");
+}
 function buildTabs(){
  const _rm=document.getElementById("realMainland"),_rt=document.getElementById("realTaichung");
+ const _rb=document.getElementById("realToggle"),_rp=document.getElementById("realPanel");
+ if(_rb)_rb.textContent=(regionSel==="台中"?"📄 台中真题专区":"📄 真题专区")+(_rp&&_rp.style.display!=="none"?" ▴":" ▾");
  if(_rm)_rm.style.display=regionSel==="台中"?"none":"";
  if(_rt)_rt.style.display=regionSel==="台中"?"":"none";
  const gradeList=regionSel==="台中"?["全部","初一","初二","初三"]:["全部","初一","初二","初三","高一","高二","高三","春考"];
@@ -5993,7 +6008,7 @@ function wbToggle(el,at){const q=at>=0?list[at]:list[idx];const k=wbKey(q);
 function wbNoteWrong(q){const w=WB[wbKey(q)];if(w){w.n++;w.t=Date.now();wbSave();}}
 function wbMatched(){const byKey={};Q.forEach(q=>{const k=stemKey(q);if(!byKey[k])byKey[k]=q;});
  return Object.keys(WB).map(k=>byKey[k]).filter(Boolean);}
-function showWrongBook(){
+function showWrongBook(){setViewBtn("wb");
  const keys=Object.keys(WB).sort((a,b)=>(WB[b].t||0)-(WB[a].t||0));wbKeysCache=keys;
  const matched=wbMatched();
  let rowsHtml=keys.length?keys.map((k,i)=>{const w=WB[k];
@@ -6041,7 +6056,7 @@ function weakSorted(){
  return Object.entries(STAT.tags).map(([k,v])=>({k:k,s:v.s,ok:v.ok,no:v.no,total:v.ok+v.no}))
   .filter(x=>x.no>0).sort((a,b)=>(b.no*b.no/b.total)-(a.no*a.no/a.total));
 }
-function showWeak(){
+function showWeak(){setViewBtn("weak");
  const weak=weakSorted();weakTagsCache=weak;
  const acc=STAT.total?Math.round(STAT.right/STAT.total*100):0;
  const subs=Object.entries(STAT.subs).map(([k,v])=>({k:k,ok:v.ok,no:v.no,total:v.ok+v.no}))
@@ -6126,7 +6141,7 @@ function startReal(){
  ansMode="immediate";start(realSubj,list,"real");
 }
 function startRealAll(){ansMode="immediate";start("全部",shuffleArr(realList().slice()),"real");}
-function start(c,retry,md){
+function start(c,retry,md){setViewBtn("");
  if(regionSel!=="台中"&&gradeSel==="春考"&&!["全部","英语","语文","数学"].includes(c))c="全部";
  cat=c;mode=md||(uiMode==="exam"&&!retry?"exam":"normal");try{localStorage.setItem("study-cat",c)}catch(e){}
  let _pool=retry?retry.slice():(uiMode==="exam"?examPaper(c):Q.filter(q=>inRegion(q)&&subjMatch(q,c)&&(diffSel==="全部"||q.d===diffSel)&&(gradeSel==="全部"||q.g.includes(gradeSel))&&(uiMode!=="choice"||(q.ty||"choice")==="choice")));
