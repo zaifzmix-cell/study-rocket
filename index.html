@@ -107,6 +107,13 @@ textarea.draft{width:100%;min-height:110px;padding:14px;border-radius:14px;borde
 .selfrow button{flex:1;padding:13px 4px;border-radius:12px;border:0;font-weight:800;cursor:pointer;font-size:15px}
 @media(max-width:420px){.opt{font-size:15px;min-height:68px}.q{font-size:17.5px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.pwItem{display:flex;gap:10px;align-items:flex-start;background:rgba(28,54,120,.55);border:1px solid rgba(140,180,255,.35);border-radius:12px;padding:10px;margin:9px 0;text-align:left;cursor:pointer}
+.pwThumb{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none;background:#0b1c44}
+.pwMeta{font-size:14.5px;line-height:1.6;color:#dbe9ff;word-break:break-all}
+.pwMastered{color:#3fce8b;font-weight:800}
+.pwBig{width:100%;border-radius:12px;margin:10px 0;background:#0b1c44}
+.pwText,.pwInput,.pwSel{width:100%;box-sizing:border-box;margin:6px 0 10px;padding:12px;border-radius:12px;border:1.5px solid rgba(140,180,255,.45);background:rgba(11,28,68,.9);color:#eaf2ff;font-size:15.5px}
+.pwText{line-height:1.6;resize:vertical}
 </style></head><body>
 <div class="stars" id="stars"></div>
 <header><h1>🚀 一起刷题</h1><div class="sub">选年级、科目、难度，各刷各的 · 连对点火加速</div></header>
@@ -5996,7 +6003,7 @@ function dedupeList(arr){
 let WB={};try{WB=JSON.parse(localStorage.getItem("study-wrongbook")||"{}")||{}}catch(e){WB={}}
 let wbKeysCache=[];
 function wbKey(q){return stemKey(q.orig||q);}
-function wbBtnUpdate(){const b=document.getElementById("wbBtn");if(b)b.textContent="📕 错题本（"+Object.keys(WB).length+"）";}
+function wbBtnUpdate(){const b=document.getElementById("wbBtn");if(b)b.textContent="📕 错题本（"+(Object.keys(WB).length+PW.length)+"）";if(!pwLoaded)pwLoad().then(()=>wbBtnUpdate());}
 function wbSave(){try{localStorage.setItem("study-wrongbook",JSON.stringify(WB))}catch(e){} wbBtnUpdate();}
 function wbBadge(q){const w=WB[wbKey(q)];return w?`<div class="wbbadge">⚠️ 这道题之前错过（已错 ${w.n} 次），在你的错题本里，这次小心</div>`:"";}
 function wbCheckHtml(q,at){const on=!!WB[wbKey(q)];
@@ -6009,7 +6016,7 @@ function wbToggle(el,at){const q=at>=0?list[at]:list[idx];const k=wbKey(q);
 function wbNoteWrong(q){const w=WB[wbKey(q)];if(w){w.n++;w.t=Date.now();wbSave();}}
 function wbMatched(){const byKey={};Q.forEach(q=>{const k=stemKey(q);if(!byKey[k])byKey[k]=q;});
  return Object.keys(WB).map(k=>byKey[k]).filter(Boolean);}
-function showWrongBook(){setViewBtn("wb");
+function showWrongBook(force){if(!force){const _b=document.getElementById("wbBtn");if(_b&&_b.classList.contains("on")){start(cat||"全部");return;}}setViewBtn("wb");if(!pwLoaded)pwLoad().then(()=>{const _b=document.getElementById("wbBtn");if(_b&&_b.classList.contains("on"))showWrongBook(true);});
  const keys=Object.keys(WB).sort((a,b)=>(WB[b].t||0)-(WB[a].t||0));wbKeysCache=keys;
  const matched=wbMatched();
  let rowsHtml=keys.length?keys.map((k,i)=>{const w=WB[k];
@@ -6018,16 +6025,193 @@ function showWrongBook(){setViewBtn("wb");
  EL.app.innerHTML=`<div class="card done">
   <div style="color:#a9c4f5">📕 我的错题本（存在这台设备的浏览器里）</div>
   <div class="big">${keys.length} 道</div>
+  <button class="btn" onclick="document.getElementById('pwFile').click()">📷 拍照录入错题</button>
+  <input id="pwFile" type="file" accept="image/*" capture="environment" style="display:none" onchange="pwPick(this)">
   ${rowsHtml}
+  ${pwSectionHtml()}
   ${matched.length?`<button class="btn" onclick="drillWrongBook()">🔥 刷错题本（${matched.length} 道）</button>`:""}
   ${keys.length?'<button class="btn ghost" onclick="wbClear()">清空错题本</button>':""}
   <button class="btn ghost" onclick="start(cat)">返回刷题</button>
  </div>`;
  hud();
 }
-function wbRemoveAt(i){delete WB[wbKeysCache[i]];wbSave();showWrongBook();}
-function wbClear(){if(confirm("确定清空错题本？清空后下次遇到这些题不再提醒。")){WB={};wbSave();showWrongBook();}}
+function wbRemoveAt(i){delete WB[wbKeysCache[i]];wbSave();showWrongBook(true);}
+function wbClear(){if(confirm("确定清空错题本？清空后下次遇到这些题不再提醒。")){WB={};wbSave();showWrongBook(true);}}
 function drillWrongBook(){const m=wbMatched();if(m.length)start(cat,shuffleArr(m.slice()),"wrongbook");}
+/* ===== 拍照OCR录入错题：拍照→识别→显示文字确认→存本机IndexedDB，不上传 ===== */
+const PW_SUBJECTS=["语文","数学","英语","物理","化学","生物","历史","地理","政治"];
+let PW=[],pwLoaded=false,pwLoading=false,pwFilter="全部",pwPending=null,pwUseLS=false;
+function classifySubject(text){
+ const t=String(text||"");
+ const cn=(t.match(/[\u4e00-\u9fff]/g)||[]).length;
+ const enWords=t.match(/[A-Za-z]{2,}/g)||[];
+ const enLetters=enWords.join("").length;
+ const KW={
+  "数学":["函数","方程","三角形","概率","坐标","向量","数列","导数","几何","不等式","集合","复数","抛物线","圆的","半径","面积","体积","sin","cos","tan","log","求值","证明"],
+  "语文":["文言","阅读理解","作文","拼音","修辞","病句","成语","诗歌","散文","作者","段落","标点","古诗","默写","下列句子","加点字","中心思想"],
+  "物理":["速度","加速度","牛顿","电路","电压","电流","电阻","功率","浮力","压强","凸透镜","摩擦","重力","动能","势能","匀速","小球"],
+  "化学":["化学方程式","元素周期","氧化","还原","酸性","碱性","溶液","摩尔","原子","分子","离子","沉淀","燃烧","催化剂","化合价"],
+  "生物":["细胞","光合作用","呼吸作用","遗传","基因","蛋白质","生态系统","染色体","酶的","生物体","种群"],
+  "历史":["朝代","皇帝","条约","革命","古代","近代","民国","唐朝","宋朝","明朝","清朝","战争爆发","历史事件"],
+  "地理":["经纬","地形","气候","河流","山脉","高原","盆地","季风","洋流","板块","等高线","降水量"],
+  "政治":["宪法","公民","权利和义务","政府","市场经济","民主","法治","社会主义","人民代表大会","基本国情"]
+ };
+ const scores={};let best="语文",bestScore=0;
+ for(const s in KW){let sc=0;for(const k of KW[s]){let i=t.indexOf(k);while(i>=0){sc+=3;i=t.indexOf(k,i+k.length);}}scores[s]=sc;}
+ const sym=(t.match(/[=<>√π≤≥±×÷²³]/g)||[]).length;
+ scores["数学"]=(scores["数学"]||0)+Math.min(sym,10);
+ if(enWords.length>=6&&enLetters>cn*1.2)scores["英语"]=enWords.length+10;
+ else if(enWords.length>=3&&cn===0)scores["英语"]=enWords.length+5;
+ for(const s in scores){if(scores[s]>bestScore){bestScore=scores[s];best=s;}}
+ return bestScore>0?best:"语文";
+}
+function pwLSRead(){try{return JSON.parse(localStorage.getItem("study-photo-wrong-ls")||"[]")||[]}catch(e){return[]}}
+function pwLSWrite(){try{localStorage.setItem("study-photo-wrong-ls",JSON.stringify(PW));return true}catch(e){return false}}
+function pwDB(){return new Promise((res,rej)=>{
+ if(typeof indexedDB==="undefined"||!indexedDB){rej(new Error("no-idb"));return;}
+ const rq=indexedDB.open("study-photo-wrong",1);
+ rq.onupgradeneeded=()=>{rq.result.createObjectStore("items",{keyPath:"id"});};
+ rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error);
+});}
+function pwIdbOp(mode,fn){return pwDB().then(db=>new Promise((res,rej)=>{
+ const tx=db.transaction("items",mode),st=tx.objectStore("items"),rq=fn(st);
+ rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error);
+}));}
+function pwLoad(){
+ if(pwLoaded)return Promise.resolve(PW);
+ if(pwLoading)return pwLoading;
+ pwLoading=pwIdbOp("readonly",st=>st.getAll()).then(items=>{
+  PW=(items||[]).sort((a,b)=>(b.ts||0)-(a.ts||0));pwLoaded=true;pwLoading=false;return PW;
+ }).catch(()=>{pwUseLS=true;PW=pwLSRead().sort((a,b)=>(b.ts||0)-(a.ts||0));pwLoaded=true;pwLoading=false;return PW;});
+ return pwLoading;
+}
+function pwSaveItem(item){
+ PW.unshift(item);
+ if(pwUseLS){if(!pwLSWrite())alert("存储空间不够，照片没存下，删掉几道旧的再试。");return Promise.resolve();}
+ return pwIdbOp("readwrite",st=>st.put(item)).catch(()=>{pwUseLS=true;pwLSWrite();});
+}
+function pwUpdateItem(item){
+ if(pwUseLS){pwLSWrite();return Promise.resolve();}
+ return pwIdbOp("readwrite",st=>st.put(item)).catch(()=>{pwUseLS=true;pwLSWrite();});
+}
+function pwDeleteItem(id){
+ PW=PW.filter(x=>x.id!==id);
+ if(pwUseLS){pwLSWrite();return Promise.resolve();}
+ return pwIdbOp("readwrite",st=>st.delete(id)).catch(()=>{pwUseLS=true;pwLSWrite();});
+}
+function pwSectionHtml(){
+ const list=pwFilter==="全部"?PW:PW.filter(x=>x.subject===pwFilter);
+ const opts=["全部"].concat(PW_SUBJECTS).map(s=>`<option value="${s}" ${s===pwFilter?"selected":""}>${s==="全部"?"全部科目":s}</option>`).join("");
+ const rows=list.length?list.map(x=>`<div class="pwItem" onclick="pwOpen('${x.id}')">
+   <img class="pwThumb" src="${x.imgDataUrl||""}" alt="">
+   <div class="pwMeta"><b>${esc(x.subject||"")}</b>${x.mastered?' <span class="pwMastered">✅已掌握</span>':""} · ${new Date(x.ts||0).toLocaleDateString()}<br>${esc(String(x.text||"").slice(0,60))}${x.note?"<br>📝 "+esc(x.note):""}</div>
+  </div>`).join("")
+  :'<div class="weak">还没有拍照错题。点上面「📷 拍照录入错题」，拍下错题，识别确认后就收进这里。</div>';
+ return `<h3 class="sec">📷 我的拍照错题（${PW.length}）</h3>
+  <select class="pwSel" onchange="pwSetFilter(this.value)">${opts}</select>
+  ${pwUseLS?'<div class="weak">提示：这台设备浏览器不支持大容量存储，拍照错题存在普通存储里，存太多可能满。</div>':""}
+  ${rows}`;
+}
+function pwSetFilter(v){pwFilter=v;showWrongBook(true);}
+function pwOpen(id){
+ const x=PW.find(i=>i.id===id);if(!x)return;
+ EL.app.innerHTML=`<div class="card done">
+  <div style="color:#a9c4f5">📷 拍照错题 · ${esc(x.subject||"")} · ${new Date(x.ts||0).toLocaleDateString()}${x.mastered?" · ✅已掌握":""}</div>
+  <img class="pwBig" src="${x.imgDataUrl||""}" alt="">
+  <div class="step" style="text-align:left;white-space:pre-wrap">${escBr(x.text||"")}</div>
+  ${x.note?`<div class="weak">📝 备注：${esc(x.note)}</div>`:""}
+  <button class="btn" onclick="pwToggleMastered('${x.id}')">${x.mastered?"取消已掌握":"✅ 标记已掌握"}</button>
+  <button class="btn ghost" onclick="pwDel('${x.id}')">🗑 删除这道</button>
+  <button class="btn ghost" onclick="showWrongBook(true)">返回错题本</button>
+ </div>`;
+ hud();
+}
+function pwToggleMastered(id){const x=PW.find(i=>i.id===id);if(!x)return;x.mastered=!x.mastered;pwUpdateItem(x).then(()=>pwOpen(id));}
+function pwDel(id){if(!confirm("确定删除这道拍照错题？删了就没了。"))return;pwDeleteItem(id).then(()=>{wbBtnUpdate();showWrongBook(true);});}
+function pwCompress(file){
+ return new Promise((res,rej)=>{
+  const rd=new FileReader();
+  rd.onerror=()=>rej(new Error("read"));
+  rd.onload=()=>{
+   const img=new Image();
+   img.onerror=()=>res(rd.result);
+   img.onload=()=>{
+    try{
+     const scale=Math.min(1,1200/Math.max(img.width,img.height));
+     const cv=document.createElement("canvas");
+     cv.width=Math.round(img.width*scale);cv.height=Math.round(img.height*scale);
+     cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+     res(cv.toDataURL("image/jpeg",0.8));
+    }catch(e){res(rd.result);}
+   };
+   img.src=rd.result;
+  };
+  rd.readAsDataURL(file);
+ });
+}
+let tessPromise=null;
+function loadTesseract(){
+ if(typeof Tesseract!=="undefined")return Promise.resolve();
+ if(tessPromise)return tessPromise;
+ tessPromise=new Promise((res,rej)=>{
+  const sc=document.createElement("script");
+  sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+  sc.onload=()=>res();sc.onerror=()=>{tessPromise=null;rej(new Error("cdn"));};
+  document.head.appendChild(sc);
+ });
+ return tessPromise;
+}
+function pwPick(input){
+ const file=input&&input.files&&input.files[0];
+ if(input)input.value="";
+ if(!file)return;
+ EL.app.innerHTML=`<div class="card done"><div class="big">📷 识别中…</div>
+  <div class="weak" id="pwProg">正在处理照片，第一次识别要加载识别包，稍等几秒。</div></div>`;
+ hud();
+ pwCompress(file).then(dataUrl=>{
+  pwPending={imgDataUrl:dataUrl,text:"",subject:"语文"};
+  return loadTesseract().then(()=>Tesseract.recognize(dataUrl,"chi_sim+eng",{logger:m=>{
+    const p=document.getElementById("pwProg");
+    if(p&&m&&m.status)p.textContent="识别中："+m.status+(m.progress?" "+Math.round(m.progress*100)+"%":"");
+   }}));
+ }).then(r=>{
+  const text=(r&&r.data&&r.data.text||"").trim();
+  pwPending.text=text;pwPending.subject=classifySubject(text);
+  pwShowConfirm(text?"":"没识别出文字，可以手动把题目打在下面再确认录入。");
+ }).catch(()=>{
+  if(!pwPending)pwPending={imgDataUrl:"",text:"",subject:"语文"};
+  pwShowConfirm("自动识别没成功（可能网络加载识别包失败），把题目文字手动打在下面，一样能录入。");
+ });
+}
+function pwShowConfirm(msg){
+ if(!pwPending)return;
+ const opts=PW_SUBJECTS.map(s=>`<option value="${s}" ${s===pwPending.subject?"selected":""}>${s}</option>`).join("");
+ EL.app.innerHTML=`<div class="card done">
+  <div style="color:#a9c4f5">📷 确认录入：检查识别文字和科目，没问题再点确认</div>
+  ${msg?`<div class="weak">${esc(msg)}</div>`:""}
+  ${pwPending.imgDataUrl?`<img class="pwBig" src="${pwPending.imgDataUrl}" alt="">`:""}
+  <div class="weak" style="text-align:left">识别文字（可改）：</div>
+  <textarea id="pwText" class="pwText" rows="6">${esc(pwPending.text||"")}</textarea>
+  <div class="weak" style="text-align:left">科目（自动判断，可改）：</div>
+  <select id="pwSubj" class="pwSel">${opts}</select>
+  <div class="weak" style="text-align:left">备注（比如错在哪，可不填）：</div>
+  <input id="pwNote" class="pwInput" placeholder="错因/提醒自己的一句话">
+  <button class="btn" onclick="pwConfirm()">✅ 确认录入</button>
+  <button class="btn ghost" onclick="pwCancel()">取消重拍</button>
+ </div>`;
+ hud();
+}
+function pwConfirm(){
+ if(!pwPending)return;
+ const text=(document.getElementById("pwText")||{}).value||"";
+ const subject=(document.getElementById("pwSubj")||{}).value||pwPending.subject||"语文";
+ const note=(document.getElementById("pwNote")||{}).value||"";
+ const item={id:"pw"+Date.now()+Math.floor(Math.random()*100000),ts:Date.now(),
+  subject:subject,text:text.trim(),note:note.trim(),imgDataUrl:pwPending.imgDataUrl,mastered:false};
+ pwPending=null;
+ pwSaveItem(item).then(()=>{wbBtnUpdate();showWrongBook(true);});
+}
+function pwCancel(){pwPending=null;showWrongBook(true);}
 /* ===== 震动反馈：安卓 navigator.vibrate，iPhone 用 switch 触感兜底 ===== */
 let vibOn=false;try{vibOn=localStorage.getItem("study-vibrate")==="1"}catch(e){}
 function buzz(pattern){
@@ -6057,7 +6241,7 @@ function weakSorted(){
  return Object.entries(STAT.tags).map(([k,v])=>({k:k,s:v.s,ok:v.ok,no:v.no,total:v.ok+v.no}))
   .filter(x=>x.no>0).sort((a,b)=>(b.no*b.no/b.total)-(a.no*a.no/a.total));
 }
-function showWeak(){setViewBtn("weak");
+function showWeak(force){if(!force){const _b=document.getElementById("weakBtn");if(_b&&_b.classList.contains("on")){start(cat||"全部");return;}}setViewBtn("weak");
  const weak=weakSorted();weakTagsCache=weak;
  const acc=STAT.total?Math.round(STAT.right/STAT.total*100):0;
  const subs=Object.entries(STAT.subs).map(([k,v])=>({k:k,ok:v.ok,no:v.no,total:v.ok+v.no}))
@@ -6096,7 +6280,7 @@ function drillTag(i){const w=weakTagsCache[i];if(!w)return;
 function statReset(){if(confirm("确定清空弱项统计？错题本不受影响。")){
  STAT={tags:{},subs:{},total:0,right:0};
  try{localStorage.removeItem("study-stats")}catch(e){}
- showWeak();}}
+ showWeak(true);}}
 function examPaper(c){
  const pool=Q.filter(q=>inRegion(q)&&subjMatch(q,c));
  const pickN=(arr,n)=>shuffleArr(arr.slice()).slice(0,n);
@@ -6492,8 +6676,8 @@ function summary(){
   ${reviewHtml()}
   ${wrong.length?`<button class="btn" onclick="similar()">🔥 刷类似易错题</button>
   <button class="btn ghost" onclick="start(cat,wrong,'retry')">只重练这 ${wrong.length} 道错题</button>`:""}
-  <button class="btn ghost" onclick="showWeak()">📊 我的弱项与建议</button>
-  <button class="btn ghost" onclick="showWrongBook()">📕 看错题本</button>
+  <button class="btn ghost" onclick="showWeak(true)">📊 我的弱项与建议</button>
+  <button class="btn ghost" onclick="showWrongBook(true)">📕 看错题本</button>
   <button class="btn ghost" onclick="start(cat)">再来一轮</button>
  </div>`;
  hud();
