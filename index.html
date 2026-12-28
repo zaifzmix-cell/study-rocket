@@ -6129,7 +6129,9 @@ function startRealAll(){ansMode="immediate";start("全部",shuffleArr(realList()
 function start(c,retry,md){
  if(regionSel!=="台中"&&gradeSel==="春考"&&!["全部","英语","语文","数学"].includes(c))c="全部";
  cat=c;mode=md||(uiMode==="exam"&&!retry?"exam":"normal");try{localStorage.setItem("study-cat",c)}catch(e){}
- list=dedupeList(retry?retry.slice():(uiMode==="exam"?examPaper(c):Q.filter(q=>inRegion(q)&&subjMatch(q,c)&&(diffSel==="全部"||q.d===diffSel)&&(gradeSel==="全部"||q.g.includes(gradeSel))&&(uiMode!=="choice"||(q.ty||"choice")==="choice")))).map(shuffledQ);
+ let _pool=retry?retry.slice():(uiMode==="exam"?examPaper(c):Q.filter(q=>inRegion(q)&&subjMatch(q,c)&&(diffSel==="全部"||q.d===diffSel)&&(gradeSel==="全部"||q.g.includes(gradeSel))&&(uiMode!=="choice"||(q.ty||"choice")==="choice")));
+ if(md!=="real")shuffleArr(_pool);
+ list=dedupeList(_pool).map(shuffledQ);
  idx=0;right=0;wrong=[];combo=0;maxCombo=0;results=[];startTime=Date.now();userAns=new Array(list.length);submitted=false;document.getElementById("submitBtn").style.display=ansMode==="submit"?"block":"none";
  tabs.childNodes.forEach(b=>b.classList.toggle("on",b.dataset.c===c));
  gtabs.childNodes.forEach(b=>b.classList.toggle("on",b.dataset.g===gradeSel));
