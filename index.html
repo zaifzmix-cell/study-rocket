@@ -97,7 +97,8 @@ footer{position:relative;z-index:1;text-align:center;color:#7d9bd6;font-size:12.
 .figbox.drawing canvas{pointer-events:auto}
 .drawbar{display:flex;gap:8px;margin:8px 0}
 .drawbar button{flex:1;padding:10px;border-radius:10px;border:1.5px solid rgba(140,180,255,.45);background:rgba(28,54,120,.8);color:#dbe9ff;font-weight:700;cursor:pointer}
-.drawbar button.on{background:#ffb03d;color:#2b1600}
+.drawbar button.on{background:linear-gradient(90deg,#ff8a3d,#ffb03d);border-color:#ffd28a;color:#2b1600;box-shadow:0 0 0 2px rgba(255,210,138,.85),0 0 16px rgba(255,176,61,.75)}
+.drawhint{font-size:12.5px;color:#9db8e8;margin:2px 2px 8px;line-height:1.5}
 .fillin{width:100%;padding:15px;border-radius:14px;border:2px solid rgba(140,180,255,.45);background:rgba(10,24,60,.8);color:#fff;font-size:17px}
 textarea.draft{width:100%;min-height:110px;padding:14px;border-radius:14px;border:2px solid rgba(140,180,255,.45);background:rgba(10,24,60,.8);color:#fff;font-size:16px;line-height:1.6}
 .step{background:rgba(63,206,139,.14);border:1px solid rgba(63,206,139,.4);border-radius:12px;padding:11px 13px;margin:9px 0;line-height:1.7;font-size:15px}
@@ -6192,24 +6193,97 @@ function figSVG(q){
   <line x1="120" y1="140" x2="195" y2="40" stroke-dasharray="6 5"/></g>`;
  }else{body=ax;}
  return `<div class="figbox" id="figbox"><svg viewBox="0 0 ${W} ${H}" role="img">${body}${label?`<text x="170" y="212" font-size="13.5" fill="#345" text-anchor="middle">${label}</text>`:""}</svg><canvas id="drawCv" width="680" height="440"></canvas></div>
- <div class="drawbar"><button id="drawBtn" onclick="toggleDraw()">✏️ 在图上画线</button><button onclick="clearDraw()">🧹 清除标注</button></div>`;
+ <div class="drawbar"><button id="toolLine" onclick="setDrawTool('line')">📍 两点连线</button><button id="toolErase" onclick="setDrawTool('erase')">🧽 橡皮擦</button><button onclick="clearDraw()">🧹 清除全部</button></div>
+ <div class="drawhint">点两个端点自动连线；拖线中间可弯成弧线，拖回接近直自动变直；端点可拖动；橡皮擦点线删除。再点一次工具可关闭，页面可正常滚动。</div>`;
 }
-let drawing=false,penOn=false;
-function toggleDraw(){
- penOn=!penOn;
- const box=document.getElementById("figbox"),btn=document.getElementById("drawBtn");
- if(box)box.classList.toggle("drawing",penOn);
- if(btn){btn.classList.toggle("on",penOn);btn.textContent=penOn?"✏️ 画笔开（点此关）":"✏️ 在图上画线";}
+/* ===== 两点连线 / 拖弯成弧 / 橡皮擦 ===== */
+let drawTool=null,segments=[],pendingPt=null,dragState=null,hoverPt=null;
+const ARC_SNAP=12; /* 控制点偏移(画布坐标,约显示6px)小于此判定直线 */
+function segMid(sg){return [(sg.x1+sg.x2)/2,(sg.y1+sg.y2)/2];}
+function curveMid(sg){return [0.25*sg.x1+0.5*sg.cx+0.25*sg.x2,0.25*sg.y1+0.5*sg.cy+0.25*sg.y2];}
+function segOffset(sg){const m=segMid(sg);return Math.hypot(sg.cx-m[0],sg.cy-m[1]);}
+function segIsArc(sg){return segOffset(sg)>=ARC_SNAP;}
+function snapSeg(sg){if(!segIsArc(sg)){const m=segMid(sg);sg.cx=m[0];sg.cy=m[1];}}
+function addSegment(x1,y1,x2,y2){const sg={x1:x1,y1:y1,x2:x2,y2:y2,cx:(x1+x2)/2,cy:(y1+y2)/2};segments.push(sg);return sg;}
+function bendSegTo(sg,px,py){ /* 把曲线中点拖到(px,py)，反解控制点 */
+ sg.cx=2*px-(sg.x1+sg.x2)/2;sg.cy=2*py-(sg.y1+sg.y2)/2;snapSeg(sg);}
+function distPtSeg(px,py,x1,y1,x2,y2){
+ const dx=x2-x1,dy=y2-y1,L2=dx*dx+dy*dy;
+ let t=L2?((px-x1)*dx+(py-y1)*dy)/L2:0;t=Math.max(0,Math.min(1,t));
+ return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));}
+function distToCurve(px,py,sg){
+ let best=1e9,lx=sg.x1,ly=sg.y1;
+ for(let i=1;i<=24;i++){const t=i/24,u=1-t;
+  const x=u*u*sg.x1+2*u*t*sg.cx+t*t*sg.x2,y=u*u*sg.y1+2*u*t*sg.cy+t*t*sg.y2;
+  best=Math.min(best,distPtSeg(px,py,lx,ly,x,y));lx=x;ly=y;}
+ return best;}
+function eraseAt(px,py){
+ const before=segments.length;
+ segments=segments.filter(sg=>distToCurve(px,py,sg)>=36); /* 约显示18px */
+ return segments.length!==before;}
+function drawSegments(){
+ const cv=document.getElementById("drawCv");if(!cv)return;
+ const ctx=cv.getContext("2d");ctx.clearRect(0,0,cv.width,cv.height);
+ ctx.lineCap="round";ctx.lineJoin="round";
+ if(pendingPt&&hoverPt){ctx.strokeStyle="rgba(230,92,46,.55)";ctx.lineWidth=3;ctx.setLineDash([8,7]);
+  ctx.beginPath();ctx.moveTo(pendingPt[0],pendingPt[1]);ctx.lineTo(hoverPt[0],hoverPt[1]);ctx.stroke();ctx.setLineDash([]);}
+ segments.forEach(sg=>{
+  ctx.strokeStyle="#e65c2e";ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(sg.x1,sg.y1);
+  if(segIsArc(sg))ctx.quadraticCurveTo(sg.cx,sg.cy,sg.x2,sg.y2);else ctx.lineTo(sg.x2,sg.y2);
+  ctx.stroke();
+  [[sg.x1,sg.y1],[sg.x2,sg.y2]].forEach(p=>{
+   ctx.fillStyle="#e65c2e";ctx.beginPath();ctx.arc(p[0],p[1],8,0,7);ctx.fill();
+   ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(p[0],p[1],3.5,0,7);ctx.fill();});
+  const m=curveMid(sg);
+  ctx.fillStyle="#fff";ctx.strokeStyle="#e65c2e";ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(m[0],m[1],9,0,7);ctx.fill();ctx.stroke();});
+ if(pendingPt){ctx.fillStyle="#2e7de6";ctx.beginPath();ctx.arc(pendingPt[0],pendingPt[1],10,0,7);ctx.fill();
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(pendingPt[0],pendingPt[1],4,0,7);ctx.fill();}
 }
-function clearDraw(){const cv=document.getElementById("drawCv");if(cv)cv.getContext("2d").clearRect(0,0,cv.width,cv.height);}
+function setDrawTool(tool){
+ drawTool=(drawTool===tool)?null:tool;
+ pendingPt=null;hoverPt=null;dragState=null;
+ const box=document.getElementById("figbox");
+ if(box)box.classList.toggle("drawing",!!drawTool);
+ const bl=document.getElementById("toolLine"),be=document.getElementById("toolErase");
+ if(bl)bl.classList.toggle("on",drawTool==="line");
+ if(be)be.classList.toggle("on",drawTool==="erase");
+ drawSegments();
+}
+function clearDraw(){segments=[];pendingPt=null;hoverPt=null;dragState=null;drawSegments();}
+function resetDrawState(){drawTool=null;segments=[];pendingPt=null;hoverPt=null;dragState=null;}
 function initDraw(){
  const cv=document.getElementById("drawCv");if(!cv)return;
- const ctx=cv.getContext("2d");ctx.strokeStyle="#e62e2e";ctx.lineWidth=4;ctx.lineCap="round";ctx.lineJoin="round";
- let last=null;
- const pos=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)/r.width*cv.width,(e.clientY-r.top)/r.height*cv.height];};
- cv.addEventListener("pointerdown",e=>{if(!penOn)return;e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=true;last=pos(e);});
- cv.addEventListener("pointermove",e=>{if(!drawing||!penOn)return;e.preventDefault();const p=pos(e);ctx.beginPath();ctx.moveTo(last[0],last[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();last=p;});
- const end=()=>{drawing=false;last=null;};
+ const pos=e=>{const r=cv.getBoundingClientRect();
+  return [(e.clientX-r.left)/r.width*cv.width,(e.clientY-r.top)/r.height*cv.height];};
+ cv.addEventListener("pointerdown",e=>{
+  if(!drawTool)return;e.preventDefault();
+  try{cv.setPointerCapture(e.pointerId);}catch(err){}
+  const p=pos(e);hoverPt=p;
+  if(drawTool==="erase"){dragState={kind:"erase"};if(eraseAt(p[0],p[1]))drawSegments();return;}
+  for(let i=segments.length-1;i>=0;i--){const sg=segments[i];
+   if(Math.hypot(p[0]-sg.x1,p[1]-sg.y1)<30){dragState={kind:"end",sg:sg,which:1};return;}
+   if(Math.hypot(p[0]-sg.x2,p[1]-sg.y2)<30){dragState={kind:"end",sg:sg,which:2};return;}}
+  for(let i=segments.length-1;i>=0;i--){const sg=segments[i],m=curveMid(sg);
+   if(Math.hypot(p[0]-m[0],p[1]-m[1])<34||distToCurve(p[0],p[1],sg)<22){
+    dragState={kind:"bend",sg:sg};bendSegTo(sg,p[0],p[1]);drawSegments();return;}}
+  if(!pendingPt){pendingPt=p;drawSegments();}
+  else{addSegment(pendingPt[0],pendingPt[1],p[0],p[1]);pendingPt=null;hoverPt=null;drawSegments();}
+ });
+ cv.addEventListener("pointermove",e=>{
+  if(!drawTool)return;
+  const p=pos(e);hoverPt=p;
+  if(!dragState){if(pendingPt)drawSegments();return;}
+  e.preventDefault();
+  if(dragState.kind==="erase"){if(eraseAt(p[0],p[1]))drawSegments();}
+  else if(dragState.kind==="end"){const sg=dragState.sg,wasArc=segIsArc(sg);
+   if(dragState.which===1){sg.x1=p[0];sg.y1=p[1];}else{sg.x2=p[0];sg.y2=p[1];}
+   if(!wasArc){const m=segMid(sg);sg.cx=m[0];sg.cy=m[1];}else snapSeg(sg);
+   drawSegments();}
+  else if(dragState.kind==="bend"){bendSegTo(dragState.sg,p[0],p[1]);drawSegments();}
+ });
+ const end=()=>{if(dragState&&dragState.sg)snapSeg(dragState.sg);dragState=null;drawSegments();};
  cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 }
 function edHtml(q,id){
@@ -6269,7 +6343,7 @@ function render(){
  const app=EL.app;hud();
  if(!list.length){app.innerHTML=`<div class="card done"><div>这个年级+科目+难度组合暂时没题</div><div style="color:#a9c4f5;margin:8px 0">建议放宽难度，或换个科目</div><button class="btn" onclick="diffSel='全部';try{localStorage.setItem('study-diff','全部')}catch(e){} start(cat)">放宽到全部难度</button><button class="btn ghost" onclick="clearFilters()">清除全部筛选</button></div>`;return;}
  if(idx>=list.length){if(ansMode==="submit"&&!submitted){submitPaper();}else summary();return;}
- answered=false;penOn=false;stepShown=0;const q=list[idx];
+ answered=false;resetDrawState();stepShown=0;const q=list[idx];
  const ty=q.ty||"choice";
  const tyName=ty==="fill"?"填空题":ty==="big"?"大题":"选择题";
  let body="";
